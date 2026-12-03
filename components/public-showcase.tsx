@@ -2,14 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { demoCompany, demoProperties, formatCurrency, type Purpose } from "@/lib/demo-data";
 
 export default function PublicShowcase() {
+  const [company, setCompany] = useState(demoCompany);
+  const [databaseReady, setDatabaseReady] = useState(false);
   const [purpose, setPurpose] = useState<"todos" | Purpose>("todos");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("Todos os tipos");
-  const properties = useMemo(() => demoProperties.filter((property) => {
+  const [allProperties, setAllProperties] = useState(demoProperties);
+  useEffect(() => {\n    let cancelled = false;\n    async function loadPublicInventory() {\n      try {\n        const supabase = createSupabaseBrowserClient();\n        const host = window.location.host.toLowerCase();\n        const { data: domain } = await supabase.from("tenant_domains").select("tenant_id").eq("domain", host).not("verified_at", "is", null).maybeSingle();\n        let tenantId = domain?.tenant_id as string | undefined;\n        if (!tenantId) {\n          const { data: tenants } = await supabase.from("tenants").select("id").eq("status", "active").order("created_at").limit(1);\n          tenantId = tenants?.[0]?.id;\n        }\n        if (!tenantId) return;\n        const [{ data: tenant }, { data: settings }, { data: rows }] = await Promise.all([\n          supabase.from("tenants").select("name").eq("id", tenantId).single(),\n          supabase.from("tenant_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),\n          supabase.from("properties").select("*").eq("tenant_id", tenantId).eq("status", "published").order("published_at", { ascending: false })\n        ]);\n        if (!rows || cancelled) return;\n        const { data: photos } = rows.length ? await supabase.from("property_images").select("property_id,storage_path,sort_order").eq("tenant_id", tenantId).order("sort_order") : { data: [] };\n        const photoMap = new Map<string, string[]>();\n        (photos ?? []).forEach((photo: { property_id: string; storage_path: string }) => {\n          const url = supabase.storage.from("property-images").getPublicUrl(photo.storage_path).data.publicUrl;\n          photoMap.set(photo.property_id, [...(photoMap.get(photo.property_id) ?? []), url]);\n        });\n        const mapped = rows.map((row: any) => {\n          const images = photoMap.get(row.id) ?? [];\n          return { id: row.id, slug: row.slug, title: row.title, purpose: row.purpose, price: Number(row.price), type: row.property_type, bedrooms: row.bedrooms, bathrooms: row.bathrooms, parking: row.parking_spaces, area: Number(row.area_sqm), fullAddress: row.full_address, neighborhood: row.neighborhood ?? "", city: row.city, state: row.state, description: row.description, image: images[0] ?? demoProperties[0].image, images, featured: row.featured, status: "publicado" as const };\n        });\n        if (cancelled) return;\n        setAllProperties(mapped);\n        setCompany({ ...demoCompany, name: tenant?.name ?? company.name, tagline: settings?.hero_subtitle ?? demoCompany.tagline, whatsapp: settings?.whatsapp ?? demoCompany.whatsapp, email: settings?.public_email ?? company.email, address: settings?.public_address ?? company.address, primaryColor: settings?.primary_color ?? demoCompany.primaryColor, accentColor: settings?.accent_color ?? demoCompany.accentColor, heroTitle: settings?.hero_title ?? company.heroTitle, heroSubtitle: settings?.hero_subtitle ?? company.heroSubtitle });\n        setDatabaseReady(true);\n      } catch {\n        // O modo demonstração permanece disponível quando o Supabase ainda não foi configurado.\n      }\n    }\n    void loadPublicInventory();\n    return () => { cancelled = true; };\n  }, []);\n\n  const properties = useMemo(() => allProperties.filter((property) => {
     const matchesPurpose = purpose === "todos" || property.purpose === purpose;
     const haystack = (property.title + " " + property.neighborhood + " " + property.city + " " + property.type).toLowerCase();
     const matchesQuery = haystack.includes(query.toLowerCase().trim());
@@ -18,12 +22,12 @@ export default function PublicShowcase() {
   }), [purpose, query, kind]);
 
   return (
-    <main className="public-site">
+    <main className="public-site" style={{ "--brand-primary": company.primaryColor, "--brand-accent": company.accentColor } as React.CSSProperties}>
       <div className="announcement"><span>✦</span> Encontre um lugar para viver novas histórias</div>
       <header className="public-header">
         <Link className="brand" href="/" aria-label="Horizonte Imóveis - início">
           <span className="brand-mark">H</span>
-          <span><strong>horizonte</strong><small>IMÓVEIS</small></span>
+          <span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span>
         </Link>
         <nav className="main-nav" aria-label="Navegação principal">
           <a href="#imoveis">Comprar</a>
@@ -38,8 +42,8 @@ export default function PublicShowcase() {
         <div className="hero-shade" />
         <div className="hero-content">
           <span className="eyebrow eyebrow-light">HORIZONTE IMÓVEIS · FRUTAL, MG</span>
-          <h1>{demoCompany.heroTitle}</h1>
-          <p>{demoCompany.heroSubtitle}</p>
+          <h1>{company.heroTitle}</h1>
+          <p>{company.heroSubtitle}</p>
           <div className="hero-search">
             <label className="search-field">
               <span>O que você procura?</span>
@@ -87,7 +91,7 @@ export default function PublicShowcase() {
             <button className={purpose === "venda" ? "filter-pill active" : "filter-pill"} onClick={() => setPurpose("venda")}>Comprar</button>
             <button className={purpose === "aluguel" ? "filter-pill active" : "filter-pill"} onClick={() => setPurpose("aluguel")}>Alugar</button>
           </div>
-          <span className="results-note">Mostrando {properties.length} resultados</span>
+          <span className="results-note">{databaseReady ? "Catálogo atualizado" : "Catálogo de demonstração"} · {properties.length} resultados</span>
         </div>
         {properties.length > 0 ? (
           <div className="property-grid">
@@ -119,13 +123,13 @@ export default function PublicShowcase() {
 
       <section className="contact-banner">
         <div><span className="eyebrow eyebrow-light">VAMOS CONVERSAR?</span><h2>Seu novo endereço pode estar mais perto do que você imagina.</h2><p>Conte o que você procura. Nossa equipe ajuda a encontrar.</p></div>
-        <a className="button button-light" href={"mailto:" + demoCompany.email}>Fale com a equipe <span>↗</span></a>
+        <a className="button button-light" href={"mailto:" + company.email}>Fale com a equipe <span>↗</span></a>
       </section>
 
       <footer className="public-footer">
         <Link className="brand brand-footer" href="/"><span className="brand-mark">H</span><span><strong>horizonte</strong><small>IMÓVEIS</small></span></Link>
         <span>© 2026 Horizonte Imóveis. Conteúdo ilustrativo para demonstração.</span>
-        <span>{demoCompany.address}</span>
+        <span>{company.address}</span>
       </footer>
     </main>
   );
