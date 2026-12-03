@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { demoCompany, formatCurrency, getWhatsAppLink, type Property } from "@/lib/demo-data";
 
-export default function PropertyDetail({ property }: { property: Property }) {
+export default function PropertyDetail({ property, company = demoCompany }: { property: Property; company?: typeof demoCompany }) {
   const mapQuery = encodeURIComponent(property.fullAddress);
   return (
     <main className="detail-page">
@@ -34,12 +34,12 @@ export default function PropertyDetail({ property }: { property: Property }) {
           </section>
           <aside className="contact-card">
             <span className="eyebrow">FALE COM A EQUIPE</span><h3>Gostou deste imóvel?</h3><p>Envie uma mensagem e receba mais informações sobre esta oportunidade.</p>
-            <a className="button button-whatsapp" href={getWhatsAppLink(demoCompany.whatsapp, property)} target="_blank" rel="noreferrer">Conversar pelo WhatsApp ↗</a>
-            <div className="contact-card-foot">Atendimento {demoCompany.name}<br />{demoCompany.email}</div>
+            <a className="button button-whatsapp" href={getWhatsAppLink(company.whatsapp, property)} target="_blank" rel="noreferrer">Conversar pelo WhatsApp ↗</a>
+            <div className="contact-card-foot">Atendimento {company.name}<br />{company.email}</div>
           </aside>
         </div>
       </div>
-      <footer className="public-footer"><span>© 2026 {demoCompany.name}. Conteúdo ilustrativo.</span><Link href="/">Voltar para a vitrine</Link></footer>
+      <footer className="public-footer"><span>© 2026 {company.name}. Conteúdo ilustrativo.</span><Link href="/">Voltar para a vitrine</Link></footer>
     </main>
   );
 }
