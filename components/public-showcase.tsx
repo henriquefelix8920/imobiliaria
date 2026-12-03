@@ -168,7 +168,7 @@ export default function PublicShowcase() {
       </section>
 
       <footer className="public-footer">
-        <Link className="brand brand-footer" href="/"><span className="brand-mark">H</span><span><strong>horizonte</strong><small>IMÓVEIS</small></span></Link>
+        <Link className="brand brand-footer" href="/"><span className="brand-mark">H</span><span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span></Link>
         <span>© 2026 Horizonte Imóveis. Conteúdo ilustrativo para demonstração.</span>
         <span>{company.address}</span>
       </footer>

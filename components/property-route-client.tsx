@@ -37,7 +37,7 @@ export default function PropertyRouteClient({ slug }: { slug: string }) {
               bathrooms: row.bathrooms, parking: row.parking_spaces, area: Number(row.area_sqm),
               fullAddress: row.full_address, neighborhood: row.neighborhood ?? "", city: row.city,
               state: row.state, description: row.description, image: images[0] ?? demoProperties[0].image,
-              images, featured: row.featured, status: "publicado"
+              images: images.length ? images : [demoProperties[0].image], featured: row.featured, status: "publicado"
             });
             setCompany({
               ...demoCompany, name: tenant?.name ?? demoCompany.name,
