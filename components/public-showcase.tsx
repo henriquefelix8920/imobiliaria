@@ -13,13 +13,54 @@ export default function PublicShowcase() {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("Todos os tipos");
   const [allProperties, setAllProperties] = useState(demoProperties);
-  useEffect(() => {\n    let cancelled = false;\n    async function loadPublicInventory() {\n      try {\n        const supabase = createSupabaseBrowserClient();\n        const host = window.location.host.toLowerCase();\n        const { data: domain } = await supabase.from("tenant_domains").select("tenant_id").eq("domain", host).not("verified_at", "is", null).maybeSingle();\n        let tenantId = domain?.tenant_id as string | undefined;\n        if (!tenantId) {\n          const { data: tenants } = await supabase.from("tenants").select("id").eq("status", "active").order("created_at").limit(1);\n          tenantId = tenants?.[0]?.id;\n        }\n        if (!tenantId) return;\n        const [{ data: tenant }, { data: settings }, { data: rows }] = await Promise.all([\n          supabase.from("tenants").select("name").eq("id", tenantId).single(),\n          supabase.from("tenant_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),\n          supabase.from("properties").select("*").eq("tenant_id", tenantId).eq("status", "published").order("published_at", { ascending: false })\n        ]);\n        if (!rows || cancelled) return;\n        const { data: photos } = rows.length ? await supabase.from("property_images").select("property_id,storage_path,sort_order").eq("tenant_id", tenantId).order("sort_order") : { data: [] };\n        const photoMap = new Map<string, string[]>();\n        (photos ?? []).forEach((photo: { property_id: string; storage_path: string }) => {\n          const url = supabase.storage.from("property-images").getPublicUrl(photo.storage_path).data.publicUrl;\n          photoMap.set(photo.property_id, [...(photoMap.get(photo.property_id) ?? []), url]);\n        });\n        const mapped = rows.map((row: any) => {\n          const images = photoMap.get(row.id) ?? [];\n          return { id: row.id, slug: row.slug, title: row.title, purpose: row.purpose, price: Number(row.price), type: row.property_type, bedrooms: row.bedrooms, bathrooms: row.bathrooms, parking: row.parking_spaces, area: Number(row.area_sqm), fullAddress: row.full_address, neighborhood: row.neighborhood ?? "", city: row.city, state: row.state, description: row.description, image: images[0] ?? demoProperties[0].image, images, featured: row.featured, status: "publicado" as const };\n        });\n        if (cancelled) return;\n        setAllProperties(mapped);\n        setCompany({ ...demoCompany, name: tenant?.name ?? company.name, tagline: settings?.hero_subtitle ?? demoCompany.tagline, whatsapp: settings?.whatsapp ?? demoCompany.whatsapp, email: settings?.public_email ?? company.email, address: settings?.public_address ?? company.address, primaryColor: settings?.primary_color ?? demoCompany.primaryColor, accentColor: settings?.accent_color ?? demoCompany.accentColor, heroTitle: settings?.hero_title ?? company.heroTitle, heroSubtitle: settings?.hero_subtitle ?? company.heroSubtitle });\n        setDatabaseReady(true);\n      } catch {\n        // O modo demonstração permanece disponível quando o Supabase ainda não foi configurado.\n      }\n    }\n    void loadPublicInventory();\n    return () => { cancelled = true; };\n  }, []);\n\n  const properties = useMemo(() => allProperties.filter((property) => {
+  useEffect(() => {
+    let cancelled = false;
+    async function loadPublicInventory() {
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const host = window.location.host.toLowerCase();
+        const { data: domain } = await supabase.from("tenant_domains").select("tenant_id").eq("domain", host).not("verified_at", "is", null).maybeSingle();
+        let tenantId = domain?.tenant_id as string | undefined;
+        if (!tenantId) {
+          const { data: tenants } = await supabase.from("tenants").select("id").eq("status", "active").order("created_at").limit(1);
+          tenantId = tenants?.[0]?.id;
+        }
+        if (!tenantId) return;
+        const [{ data: tenant }, { data: settings }, { data: rows }] = await Promise.all([
+          supabase.from("tenants").select("name").eq("id", tenantId).single(),
+          supabase.from("tenant_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
+          supabase.from("properties").select("*").eq("tenant_id", tenantId).eq("status", "published").order("published_at", { ascending: false })
+        ]);
+        if (!rows || cancelled) return;
+        const { data: photos } = rows.length ? await supabase.from("property_images").select("property_id,storage_path,sort_order").eq("tenant_id", tenantId).order("sort_order") : { data: [] };
+        const photoMap = new Map<string, string[]>();
+        (photos ?? []).forEach((photo: { property_id: string; storage_path: string }) => {
+          const url = supabase.storage.from("property-images").getPublicUrl(photo.storage_path).data.publicUrl;
+          photoMap.set(photo.property_id, [...(photoMap.get(photo.property_id) ?? []), url]);
+        });
+        const mapped = rows.map((row: any) => {
+          const images = photoMap.get(row.id) ?? [];
+          return { id: row.id, slug: row.slug, title: row.title, purpose: row.purpose, price: Number(row.price), type: row.property_type, bedrooms: row.bedrooms, bathrooms: row.bathrooms, parking: row.parking_spaces, area: Number(row.area_sqm), fullAddress: row.full_address, neighborhood: row.neighborhood ?? "", city: row.city, state: row.state, description: row.description, image: images[0] ?? demoProperties[0].image, images, featured: row.featured, status: "publicado" as const };
+        });
+        if (cancelled) return;
+        setAllProperties(mapped);
+        setCompany({ ...demoCompany, name: tenant?.name ?? company.name, tagline: settings?.hero_subtitle ?? demoCompany.tagline, whatsapp: settings?.whatsapp ?? demoCompany.whatsapp, email: settings?.public_email ?? company.email, address: settings?.public_address ?? company.address, primaryColor: settings?.primary_color ?? demoCompany.primaryColor, accentColor: settings?.accent_color ?? demoCompany.accentColor, heroTitle: settings?.hero_title ?? company.heroTitle, heroSubtitle: settings?.hero_subtitle ?? company.heroSubtitle });
+        setDatabaseReady(true);
+      } catch {
+        // O modo demonstração permanece disponível quando o Supabase ainda não foi configurado.
+      }
+    }
+    void loadPublicInventory();
+    return () => { cancelled = true; };
+  }, []);
+
+  const properties = useMemo(() => allProperties.filter((property) => {
     const matchesPurpose = purpose === "todos" || property.purpose === purpose;
     const haystack = (property.title + " " + property.neighborhood + " " + property.city + " " + property.type).toLowerCase();
     const matchesQuery = haystack.includes(query.toLowerCase().trim());
-    const matchesKind = kind === "Todos os tipos" || property.type === kind;
+    const matchesKind = kind === "Todos os tipos" || property.type.toLowerCase() === kind.toLowerCase();
     return matchesPurpose && matchesQuery && matchesKind && property.status === "publicado";
-  }), [purpose, query, kind]);
+  }), [allProperties, purpose, query, kind]);
 
   return (
     <main className="public-site" style={{ "--brand-primary": company.primaryColor, "--brand-accent": company.accentColor } as React.CSSProperties}>
