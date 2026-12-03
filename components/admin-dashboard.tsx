@@ -60,6 +60,7 @@ export default function AdminDashboard() {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
+    if (!supabase) { setError("Supabase ainda não configurado. Adicione NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY nas variáveis de ambiente."); setLoading(false); return; }
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
       router.replace("/login?next=/painel");
@@ -114,6 +115,7 @@ export default function AdminDashboard() {
   const filtered = useMemo(() => items.filter((item) => (item.title + " " + (item.neighborhood ?? "") + " " + item.city).toLowerCase().includes(search.toLowerCase())), [items, search]);
 
   async function signOut() {
+    if (!supabase) { router.push("/login"); return; }
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
@@ -121,6 +123,7 @@ export default function AdminDashboard() {
 
   async function bootstrapTenant(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!supabase) { setError("Supabase não configurado."); return; }
     setBusy(true);
     setError("");
     const data = new FormData(event.currentTarget);
@@ -139,7 +142,7 @@ export default function AdminDashboard() {
 
   async function createProperty(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!tenant) return;
+    if (!tenant || !supabase) { setError("Supabase não configurado."); return; }
     setBusy(true);
     setError("");
     const form = event.currentTarget;
@@ -203,6 +206,7 @@ export default function AdminDashboard() {
   }
 
   async function changeStatus(item: PropertyRow, next: PropertyRow["status"]) {
+    if (!supabase) { setError("Supabase não configurado."); return; }
     setBusy(true);
     setError("");
     const { error: updateError } = await supabase.from("properties").update({
@@ -215,7 +219,7 @@ export default function AdminDashboard() {
   }
 
   async function deleteProperty(item: PropertyRow) {
-    if (!tenant || !window.confirm("Excluir definitivamente o imóvel \"" + item.title + "\"?")) return;
+    if (!tenant || !supabase || !window.confirm("Excluir definitivamente o imóvel \"" + item.title + "\"?")) return;
     setBusy(true);
     const { data: imageRows } = await supabase.from("property_images").select("storage_path").eq("property_id", item.id).eq("tenant_id", tenant.id);
     if (imageRows?.length) await supabase.storage.from("property-images").remove(imageRows.map((row) => row.storage_path));
@@ -227,7 +231,7 @@ export default function AdminDashboard() {
 
   async function saveAppearance(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!tenant || !settings) return;
+    if (!tenant || !settings || !supabase) { setError("Supabase não configurado."); return; }
     setBusy(true);
     setError("");
     const { error: tenantError } = await supabase.from("tenants").update({ name: companyName }).eq("id", tenant.id);
@@ -245,6 +249,8 @@ export default function AdminDashboard() {
   }
 
   if (loading) return <main className="auth-loading"><span className="loading-mark">H</span><p>Carregando seu painel...</p></main>;
+
+  if (error.includes("Supabase ainda não configurado")) return <main className="setup-page"><div className="setup-card"><span className="eyebrow">CONFIGURAÇÃO NECESSÁRIA</span><h1>Conecte seu banco de dados.</h1><p>{error}</p><p>Assim que criarmos o projeto Supabase e adicionarmos as chaves no Vercel, o login e o painel ficarão disponíveis.</p><Link className="button button-dark auth-submit" href="/">Voltar à vitrine</Link></div></main>;
 
   if (!tenant) return (
     <main className="setup-page">

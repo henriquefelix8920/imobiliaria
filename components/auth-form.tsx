@@ -23,6 +23,7 @@ export default function AuthForm() {
 
     try {
       const supabase = createSupabaseBrowserClient();
+      if (!supabase) throw new Error("O sistema ainda não está conectado ao Supabase. Configure as variáveis de ambiente.");
       if (mode === "signup") {
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),

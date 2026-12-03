@@ -18,6 +18,7 @@ export default function PublicShowcase() {
     async function loadPublicInventory() {
       try {
         const supabase = createSupabaseBrowserClient();
+        if (!supabase) return;
         const host = window.location.host.toLowerCase();
         const { data: domain } = await supabase.from("tenant_domains").select("tenant_id").eq("domain", host).not("verified_at", "is", null).maybeSingle();
         let tenantId = domain?.tenant_id as string | undefined;
