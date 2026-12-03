@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import type { CSSProperties, FormEvent } from "react";
 import { demoCompany, demoProperties, formatCurrency, type Property, type Purpose } from "@/lib/demo-data";
 
 type Tab = "imoveis" | "aparencia" | "equipe";
@@ -88,7 +89,7 @@ export default function AdminDashboard() {
                 <section className="settings-card"><h2>Informações da marca</h2><p>Os dados principais exibidos no site.</p><label className="form-label">Nome da imobiliária<input value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></label><label className="form-label">Título principal<input value={heroTitle} onChange={(e) => setHeroTitle(e.target.value)} /></label><label className="form-label">Logotipo<div className="upload-placeholder"><span>⇧</span><strong>Enviar logotipo</strong><small>PNG ou SVG · até 2 MB</small><input type="file" accept="image/png,image/svg+xml" /></div></label></section>
                 <section className="settings-card"><h2>Cores da identidade</h2><p>Escolha as cores que representam sua marca.</p><div className="color-row"><label>Cor principal<div className="color-picker"><input type="color" value={themeColor} onChange={(e) => setThemeColor(e.target.value)} /><code>{themeColor.toUpperCase()}</code></div></label><label>Cor de destaque<div className="color-picker"><input type="color" value={accentColor} onChange={(e) => setAccentColor(e.target.value)} /><code>{accentColor.toUpperCase()}</code></div></label></div></section>
                 <section className="settings-card"><h2>Tipografia</h2><p>Escolha uma combinação para os títulos e textos.</p><label className="form-label">Fonte do site<select defaultValue="Inter"><option>Inter</option><option>DM Sans</option><option>Manrope</option><option>Playfair Display</option></select></label></section>
-              </div><div className="appearance-preview"><div className="preview-heading"><span>PRÉVIA DO SITE</span><span className="preview-live"><i /> AO VIVO</span></div><div className="preview-site" style={{ "--preview-primary": themeColor, "--preview-accent": accentColor } as React.CSSProperties}><div className="preview-nav"><strong>{companyName || "Sua imobiliária"}</strong><span>Comprar　 Alugar　 Sobre</span></div><div className="preview-hero"><small>ENCONTRE SEU LUGAR</small><h3>{heroTitle || "Seu próximo endereço começa aqui."}</h3><button>Buscar imóveis ↗</button></div><div className="preview-cards"><div /><div /><div /></div></div><p className="preview-caption">A prévia é ilustrativa. As configurações finais serão aplicadas à vitrine do domínio da imobiliária.</p></div></div>
+              </div><div className="appearance-preview"><div className="preview-heading"><span>PRÉVIA DO SITE</span><span className="preview-live"><i /> AO VIVO</span></div><div className="preview-site" style={{ "--preview-primary": themeColor, "--preview-accent": accentColor } as CSSProperties}><div className="preview-nav"><strong>{companyName || "Sua imobiliária"}</strong><span>Comprar　 Alugar　 Sobre</span></div><div className="preview-hero"><small>ENCONTRE SEU LUGAR</small><h3>{heroTitle || "Seu próximo endereço começa aqui."}</h3><button>Buscar imóveis ↗</button></div><div className="preview-cards"><div /><div /><div /></div></div><p className="preview-caption">A prévia é ilustrativa. As configurações finais serão aplicadas à vitrine do domínio da imobiliária.</p></div></div>
             </>
           ) : null}
 
