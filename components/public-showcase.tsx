@@ -44,7 +44,7 @@ export default function PublicShowcase() {
         });
         if (cancelled) return;
         setAllProperties(mapped);
-        setCompany({ ...demoCompany, name: tenant?.name ?? company.name, tagline: settings?.hero_subtitle ?? demoCompany.tagline, whatsapp: settings?.whatsapp ?? demoCompany.whatsapp, email: settings?.public_email ?? company.email, address: settings?.public_address ?? company.address, primaryColor: settings?.primary_color ?? demoCompany.primaryColor, accentColor: settings?.accent_color ?? demoCompany.accentColor, heroTitle: settings?.hero_title ?? company.heroTitle, heroSubtitle: settings?.hero_subtitle ?? company.heroSubtitle });
+        setCompany({ ...demoCompany, name: tenant?.name ?? company.name, tagline: settings?.hero_subtitle ?? demoCompany.tagline, whatsapp: settings?.whatsapp ?? "", email: settings?.public_email ?? "", address: settings?.public_address ?? "", primaryColor: settings?.primary_color ?? demoCompany.primaryColor, accentColor: settings?.accent_color ?? demoCompany.accentColor, heroTitle: settings?.hero_title ?? company.heroTitle, heroSubtitle: settings?.hero_subtitle ?? company.heroSubtitle });
         setDatabaseReady(true);
       } catch {
         // O modo demonstração permanece disponível quando o Supabase ainda não foi configurado.
