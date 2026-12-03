@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export default function AuthForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,8 +42,7 @@ export default function AuthForm() {
           password
         });
         if (authError) throw authError;
-        const next = searchParams.get("next");
-        router.push(next?.startsWith("/") ? next : "/painel");
+        router.push("/painel");
         router.refresh();
       }
     } catch (err) {
