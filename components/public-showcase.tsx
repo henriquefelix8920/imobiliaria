@@ -63,7 +63,7 @@ export default function PublicShowcase() {
   }), [allProperties, purpose, query, kind]);
 
   return (
-    <main className="public-site" style={{ "--brand-primary": company.primaryColor, "--brand-accent": company.accentColor } as React.CSSProperties}>
+    <main className="public-site" style={{ "--green": company.primaryColor, "--gold": company.accentColor } as React.CSSProperties}>
       <div className="announcement"><span>✦</span> Encontre um lugar para viver novas histórias</div>
       <header className="public-header">
         <Link className="brand" href="/" aria-label="Horizonte Imóveis - início">
@@ -164,7 +164,7 @@ export default function PublicShowcase() {
 
       <section className="contact-banner">
         <div><span className="eyebrow eyebrow-light">VAMOS CONVERSAR?</span><h2>Seu novo endereço pode estar mais perto do que você imagina.</h2><p>Conte o que você procura. Nossa equipe ajuda a encontrar.</p></div>
-        <a className="button button-light" href={"mailto:" + company.email}>Fale com a equipe <span>↗</span></a>
+        {company.whatsapp ? <a className="button button-light" href={"https://wa.me/" + company.whatsapp.replace(/\D/g, "")} target="_blank" rel="noreferrer">Fale com a equipe <span>↗</span></a> : company.email ? <a className="button button-light" href={"mailto:" + company.email}>Fale com a equipe <span>↗</span></a> : null}
       </section>
 
       <footer className="public-footer">

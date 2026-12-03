@@ -7,7 +7,7 @@ export default function PropertyDetail({ property, company = demoCompany }: { pr
   return (
     <main className="detail-page">
       <header className="public-header detail-header">
-        <Link className="brand" href="/"><span className="brand-mark">H</span><span><strong>horizonte</strong><small>IMÓVEIS</small></span></Link>
+        <Link className="brand" href="/"><span className="brand-mark">H</span><span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span></Link>
         <Link className="button button-outline button-small" href="/">← Voltar à vitrine</Link>
       </header>
       <div className="detail-container">
@@ -34,7 +34,7 @@ export default function PropertyDetail({ property, company = demoCompany }: { pr
           </section>
           <aside className="contact-card">
             <span className="eyebrow">FALE COM A EQUIPE</span><h3>Gostou deste imóvel?</h3><p>Envie uma mensagem e receba mais informações sobre esta oportunidade.</p>
-            <a className="button button-whatsapp" href={getWhatsAppLink(company.whatsapp, property)} target="_blank" rel="noreferrer">Conversar pelo WhatsApp ↗</a>
+            {company.whatsapp ? <a className="button button-whatsapp" href={getWhatsAppLink(company.whatsapp, property)} target="_blank" rel="noreferrer">Conversar pelo WhatsApp ↗</a> : <p className="contact-card-foot">WhatsApp ainda não configurado pela imobiliária.</p>}
             <div className="contact-card-foot">Atendimento {company.name}<br />{company.email}</div>
           </aside>
         </div>
