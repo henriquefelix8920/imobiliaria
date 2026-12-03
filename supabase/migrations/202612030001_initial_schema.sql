@@ -102,16 +102,16 @@ create index if not exists property_images_property_idx on public.property_image
 -- SECURITY INVOKER is deliberate: the membership table's own RLS policy limits
 -- this helper to the current user's memberships. No service-role bypass here.
 create or replace function private.current_user_tenant_ids()
-returns setof uuid
+returns table (tenant_id uuid)
 language sql
 stable
 security invoker
 set search_path = ''
-as $$
+as $
   select tm.tenant_id
   from public.tenant_members as tm
   where tm.user_id = (select auth.uid());
-$$;
+$;
 revoke all on function private.current_user_tenant_ids() from public;
 revoke all on function private.current_user_tenant_ids() from anon;
 grant execute on function private.current_user_tenant_ids() to authenticated;
@@ -130,8 +130,8 @@ using (status = 'active');
 
 create policy "Tenant members can update their tenant name"
 on public.tenants for update to authenticated
-using (id in (select private.current_user_tenant_ids()))
-with check (id in (select private.current_user_tenant_ids()));
+using (id in (select tenant_id from private.current_user_tenant_ids()))
+with check (id in (select tenant_id from private.current_user_tenant_ids()));
 
 
 create policy "Public can resolve verified domains"
@@ -152,8 +152,8 @@ using (exists (
 
 create policy "Tenant members can update brand settings"
 on public.tenant_settings for update to authenticated
-using (tenant_id in (select private.current_user_tenant_ids()))
-with check (tenant_id in (select private.current_user_tenant_ids()));
+using (tenant_id in (select tenant_id from private.current_user_tenant_ids()))
+with check (tenant_id in (select tenant_id from private.current_user_tenant_ids()));
 
 create policy "Visitors can read published properties"
 on public.properties for select to anon, authenticated
@@ -167,20 +167,20 @@ using (
 
 create policy "Tenant members can read all their properties"
 on public.properties for select to authenticated
-using (tenant_id in (select private.current_user_tenant_ids()));
+using (tenant_id in (select tenant_id from private.current_user_tenant_ids()));
 
 create policy "Tenant members can create properties"
 on public.properties for insert to authenticated
-with check (tenant_id in (select private.current_user_tenant_ids()));
+with check (tenant_id in (select tenant_id from private.current_user_tenant_ids()));
 
 create policy "Tenant members can update properties"
 on public.properties for update to authenticated
-using (tenant_id in (select private.current_user_tenant_ids()))
-with check (tenant_id in (select private.current_user_tenant_ids()));
+using (tenant_id in (select tenant_id from private.current_user_tenant_ids()))
+with check (tenant_id in (select tenant_id from private.current_user_tenant_ids()));
 
 create policy "Tenant members can delete properties"
 on public.properties for delete to authenticated
-using (tenant_id in (select private.current_user_tenant_ids()));
+using (tenant_id in (select tenant_id from private.current_user_tenant_ids()));
 
 create policy "Visitors can read images of published properties"
 on public.property_images for select to anon, authenticated
@@ -192,20 +192,20 @@ using (exists (
 
 create policy "Tenant members can read their property images"
 on public.property_images for select to authenticated
-using (tenant_id in (select private.current_user_tenant_ids()));
+using (tenant_id in (select tenant_id from private.current_user_tenant_ids()));
 
 create policy "Tenant members can add property images"
 on public.property_images for insert to authenticated
-with check (tenant_id in (select private.current_user_tenant_ids()));
+with check (tenant_id in (select tenant_id from private.current_user_tenant_ids()));
 
 create policy "Tenant members can update property images"
 on public.property_images for update to authenticated
-using (tenant_id in (select private.current_user_tenant_ids()))
-with check (tenant_id in (select private.current_user_tenant_ids()));
+using (tenant_id in (select tenant_id from private.current_user_tenant_ids()))
+with check (tenant_id in (select tenant_id from private.current_user_tenant_ids()));
 
 create policy "Tenant members can delete property images"
 on public.property_images for delete to authenticated
-using (tenant_id in (select private.current_user_tenant_ids()));
+using (tenant_id in (select tenant_id from private.current_user_tenant_ids()));
 
 -- Public image bucket: intended only for public listing photos, never private documents.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
