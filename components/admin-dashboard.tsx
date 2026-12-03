@@ -130,10 +130,11 @@ export default function AdminDashboard() {
     const name = String(data.get("name") ?? "").trim();
     const slug = slugify(name);
     const phone = String(data.get("whatsapp") ?? "");
-    const { error: rpcError } = await supabase.rpc("bootstrap_initial_tenant", { p_name: name, p_slug: slug, p_whatsapp: phone });
+    const response = await fetch("/api/bootstrap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, slug, whatsapp: phone }) });
+    const result = await response.json() as { error?: string };
     setBusy(false);
-    if (rpcError) {
-      setError(rpcError.message);
+    if (!response.ok) {
+      setError(result.error ?? "Não foi possível configurar a imobiliária.");
       return;
     }
     setNotice("Imobiliária criada. Seu acesso foi definido como proprietário.");

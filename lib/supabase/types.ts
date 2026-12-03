@@ -8,7 +8,7 @@ export type Database = {
       property_images: { Row: { id: string; tenant_id: string; property_id: string; storage_path: string; alt_text: string; sort_order: number; created_at: string }; Insert: { tenant_id: string; property_id: string; storage_path: string; alt_text?: string; sort_order?: number }; Update: Partial<{ alt_text: string; sort_order: number }> };
     };
     Views: Record<string, never>;
-    Functions: { bootstrap_initial_tenant: { Args: { p_name: string; p_slug: string; p_whatsapp?: string | null }; Returns: string } };
+    Functions: Record<string, never>;
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };
