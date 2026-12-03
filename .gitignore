@@ -1,0 +1,20 @@
+# Dependencies
+/node_modules
+
+# Next.js output
+/.next/
+/out/
+/build/
+/dist/
+
+# Local environment (keep only the template)
+/.env*
+!/.env.example
+
+# Tooling and editor files
+/.vercel/
+.DS_Store
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
