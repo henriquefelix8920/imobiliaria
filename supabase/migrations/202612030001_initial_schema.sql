@@ -78,7 +78,8 @@ create table if not exists public.properties (
   published_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (tenant_id, slug)
+  unique (tenant_id, slug),
+  unique (tenant_id, id)
 );
 create index if not exists properties_tenant_status_idx on public.properties(tenant_id, status);
 create index if not exists properties_public_search_idx on public.properties(purpose, city, neighborhood) where status = 'published';
@@ -86,12 +87,15 @@ create index if not exists properties_public_search_idx on public.properties(pur
 create table if not exists public.property_images (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references public.tenants(id) on delete cascade,
-  property_id uuid not null references public.properties(id) on delete cascade,
+  property_id uuid not null,
   storage_path text not null,
   alt_text text not null default '',
   sort_order integer not null default 0,
   created_at timestamptz not null default now(),
-  unique (property_id, storage_path)
+  unique (property_id, storage_path),
+  constraint property_images_same_tenant_fk
+    foreign key (tenant_id, property_id)
+    references public.properties(tenant_id, id) on delete cascade
 );
 create index if not exists property_images_property_idx on public.property_images(property_id, sort_order);
 
@@ -200,7 +204,17 @@ values (
 on conflict (id) do nothing;
 
 -- Object paths must start with the tenant UUID: <tenant_id>/<property_id>/<file>.
--- Public buckets allow public downloads; these policies still gate all writes.
+-- Public buckets allow public downloads. Authenticated tenant members may list their own
+-- objects (needed by replace/upsert flows), while writes remain tenant-scoped.
+create policy "Tenant members can list their listing images"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'property-images'
+  and (storage.foldername(name))[1] in (
+    select tenant_id::text from private.current_user_tenant_ids()
+  )
+);
+
 create policy "Tenant members can upload listing images"
 on storage.objects for insert to authenticated
 with check (
