@@ -155,7 +155,13 @@ with check (tenant_id in (select private.current_user_tenant_ids()));
 
 create policy "Visitors can read published properties"
 on public.properties for select to anon, authenticated
-using (status = 'published');
+using (
+  status = 'published'
+  and exists (
+    select 1 from public.tenants t
+    where t.id = properties.tenant_id and t.status = 'active'
+  )
+);
 
 create policy "Tenant members can read all their properties"
 on public.properties for select to authenticated
@@ -178,6 +184,7 @@ create policy "Visitors can read images of published properties"
 on public.property_images for select to anon, authenticated
 using (exists (
   select 1 from public.properties p
+  join public.tenants t on t.id = p.tenant_id and t.status = 'active'
   where p.id = property_images.property_id and p.status = 'published'
 ));
 
