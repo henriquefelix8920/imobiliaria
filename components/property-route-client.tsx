@@ -41,9 +41,9 @@ export default function PropertyRouteClient({ slug }: { slug: string }) {
             });
             setCompany({
               ...demoCompany, name: tenant?.name ?? demoCompany.name,
-              whatsapp: settings?.whatsapp ?? demoCompany.whatsapp,
-              email: settings?.public_email ?? demoCompany.email,
-              address: settings?.public_address ?? demoCompany.address,
+              whatsapp: settings?.whatsapp ?? "",
+              email: settings?.public_email ?? "",
+              address: settings?.public_address ?? "",
               primaryColor: settings?.primary_color ?? demoCompany.primaryColor,
               accentColor: settings?.accent_color ?? demoCompany.accentColor,
               heroTitle: settings?.hero_title ?? demoCompany.heroTitle,
