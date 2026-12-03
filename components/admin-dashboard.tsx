@@ -49,6 +49,7 @@ export default function AdminDashboard() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<PropertyRow | null>(null);
   const [companyName, setCompanyName] = useState("");
   const [primary, setPrimary] = useState("#173f35");
   const [accent, setAccent] = useState("#d8a85c");
@@ -147,9 +148,9 @@ export default function AdminDashboard() {
     const purpose = String(data.get("purpose") ?? "venda") as "venda" | "aluguel";
     const rawFiles = data.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
     const slug = slugify(title) + "-" + crypto.randomUUID().slice(0, 6);
-    const { data: property, error: insertError } = await supabase.from("properties").insert({
+    const propertyPayload = {
       tenant_id: tenant.id,
-      slug,
+      slug: editing?.slug ?? slug,
       title,
       description: String(data.get("description") ?? ""),
       property_type: String(data.get("property_type") ?? "casa"),
@@ -166,7 +167,10 @@ export default function AdminDashboard() {
       postal_code: String(data.get("postal_code") ?? ""),
       status: data.get("publish") === "on" ? "published" : "draft",
       published_at: data.get("publish") === "on" ? new Date().toISOString() : null
-    }).select("*").single();
+    };
+    const { data: property, error: insertError } = editing
+      ? await supabase.from("properties").update(propertyPayload).eq("id", editing.id).eq("tenant_id", tenant.id).select("*").single()
+      : await supabase.from("properties").insert(propertyPayload).select("*").single();
     if (insertError || !property) {
       setBusy(false);
       setError(insertError?.message ?? "Não foi possível salvar o imóvel.");
@@ -192,6 +196,7 @@ export default function AdminDashboard() {
     }
     form.reset();
     setShowForm(false);
+    setEditing(null);
     setBusy(false);
     setNotice(imageErrors.length ? "Imóvel salvo, mas algumas fotos falharam: " + imageErrors.join("; ") : "Imóvel salvo no banco de dados.");
     await load();
@@ -225,6 +230,12 @@ export default function AdminDashboard() {
     if (!tenant || !settings) return;
     setBusy(true);
     setError("");
+    const { error: tenantError } = await supabase.from("tenants").update({ name: companyName }).eq("id", tenant.id);
+    if (tenantError) {
+      setBusy(false);
+      setError(tenantError.message);
+      return;
+    }
     const { error: settingsError } = await supabase.from("tenant_settings").update({
       primary_color: primary, accent_color: accent, hero_title: heroTitle, hero_subtitle: heroSubtitle, whatsapp: whatsapp.replace(/\D/g, "")
     }).eq("tenant_id", tenant.id);
@@ -276,7 +287,7 @@ export default function AdminDashboard() {
             <div className="admin-page-heading"><div><span className="eyebrow">CATÁLOGO</span><h1>Seus imóveis</h1><p>Cadastre e atualize os anúncios que aparecem na sua vitrine.</p></div><button className="button button-dark" onClick={() => setShowForm(true)}>＋ Novo imóvel</button></div>
             <div className="stats-grid"><div className="stat-card"><span>Total de imóveis</span><strong>{items.length}</strong><small>Em seu catálogo</small></div><div className="stat-card"><span>Publicados</span><strong>{items.filter((x) => x.status === "published").length}</strong><small>Visíveis na vitrine</small></div><div className="stat-card"><span>Venda</span><strong>{items.filter((x) => x.purpose === "venda").length}</strong><small>À venda</small></div><div className="stat-card"><span>Aluguel</span><strong>{items.filter((x) => x.purpose === "aluguel").length}</strong><small>Para alugar</small></div></div>
             <div className="table-toolbar"><div><h2>Todos os anúncios</h2><span>{filtered.length} imóveis</span></div><label className="table-search"><span>⌕</span><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome ou bairro" /></label></div>
-            <div className="property-table-wrap"><table className="property-table"><thead><tr><th>IMÓVEL</th><th>FINALIDADE</th><th>PREÇO</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody>{filtered.map((item) => <tr key={item.id}><td><div className="table-property">{item.images?.[0] ? <Image src={item.images[0]} alt="" width={64} height={48} unoptimized /> : <span className="table-placeholder">⌂</span>}<span><strong>{item.title}</strong><small>{item.neighborhood}, {item.city}</small></span></div></td><td><span className="type-label">{item.purpose === "venda" ? "Venda" : "Aluguel"}</span></td><td><strong>{currency(Number(item.price), item.purpose)}</strong></td><td><span className={item.status === "published" ? "status-label published" : "status-label draft"}><i />{item.status === "published" ? "Publicado" : item.status === "draft" ? "Rascunho" : item.status === "sold" ? "Vendido" : item.status === "rented" ? "Alugado" : "Arquivado"}</span></td><td><div className="row-actions">{item.status === "published" ? <button className="row-action" disabled={busy} onClick={() => changeStatus(item, "draft")}>Despublicar</button> : <button className="row-action" disabled={busy} onClick={() => changeStatus(item, "published")}>Publicar</button>}<button className="row-action danger-action" disabled={busy} onClick={() => deleteProperty(item)}>Excluir</button></div></td></tr>)}</tbody></table>{filtered.length === 0 ? <div className="table-empty">Nenhum imóvel cadastrado. Clique em “Novo imóvel” para começar.</div> : null}</div>
+            <div className="property-table-wrap"><table className="property-table"><thead><tr><th>IMÓVEL</th><th>FINALIDADE</th><th>PREÇO</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody>{filtered.map((item) => <tr key={item.id}><td><div className="table-property">{item.images?.[0] ? <Image src={item.images[0]} alt="" width={64} height={48} unoptimized /> : <span className="table-placeholder">⌂</span>}<span><strong>{item.title}</strong><small>{item.neighborhood}, {item.city}</small></span></div></td><td><span className="type-label">{item.purpose === "venda" ? "Venda" : "Aluguel"}</span></td><td><strong>{currency(Number(item.price), item.purpose)}</strong></td><td><span className={item.status === "published" ? "status-label published" : "status-label draft"}><i />{item.status === "published" ? "Publicado" : item.status === "draft" ? "Rascunho" : item.status === "sold" ? "Vendido" : item.status === "rented" ? "Alugado" : "Arquivado"}</span></td><td><div className="row-actions"><button className="row-action" disabled={busy} onClick={() => { setEditing(item); setShowForm(true); }}>Editar</button>{item.status === "published" ? <button className="row-action" disabled={busy} onClick={() => changeStatus(item, "draft")}>Despublicar</button> : <button className="row-action" disabled={busy} onClick={() => changeStatus(item, "published")}>Publicar</button>}<button className="row-action danger-action" disabled={busy} onClick={() => deleteProperty(item)}>Excluir</button></div></td></tr>)}</tbody></table>{filtered.length === 0 ? <div className="table-empty">Nenhum imóvel cadastrado. Clique em “Novo imóvel” para começar.</div> : null}</div>
           </> : null}
           {tab === "aparencia" ? <>
             <div className="admin-page-heading"><div><span className="eyebrow">IDENTIDADE DA MARCA</span><h1>Aparência do site</h1><p>Personalize a vitrine da sua imobiliária.</p></div></div>
@@ -289,19 +300,19 @@ export default function AdminDashboard() {
           {tab === "equipe" ? <div className="settings-card team-card"><span className="eyebrow">ACESSOS</span><h2>Equipe da imobiliária</h2><p>O usuário atual está conectado como {role === "owner" ? "proprietário" : "funcionário"}. O convite e a gestão de novos acessos serão habilitados na próxima etapa de autenticação por convite.</p><div className="team-member"><span className="profile-avatar">IM</span><span><strong>{email}</strong><small>Conta autenticada</small></span><span className="role-pill owner-role">{role === "owner" ? "Proprietário" : "Funcionário"}</span></div></div> : null}
         </div>
       </section>
-      {showForm ? <div className="modal-backdrop" role="presentation" onClick={() => !busy && setShowForm(false)}><div className="property-modal" role="dialog" aria-modal="true" aria-labelledby="new-property-title" onClick={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow">NOVO ANÚNCIO</span><h2 id="new-property-title">Cadastrar imóvel</h2></div><button type="button" onClick={() => setShowForm(false)} className="modal-close" aria-label="Fechar">×</button></div><form onSubmit={createProperty}>
-        <label className="form-label">Título do anúncio<input name="title" required placeholder="Ex.: Casa com área gourmet" /></label>
-        <div className="form-two"><label className="form-label">Finalidade<select name="purpose"><option value="venda">Venda</option><option value="aluguel">Aluguel</option></select></label><label className="form-label">Tipo<select name="property_type"><option value="casa">Casa</option><option value="apartamento">Apartamento</option><option value="sobrado">Sobrado</option><option value="terreno">Terreno</option><option value="comercial">Comercial</option><option value="rural">Rural</option><option value="outro">Outro</option></select></label></div>
-        <div className="form-two"><label className="form-label">Preço (R$)<input name="price" type="number" min="0" step="0.01" required placeholder="450000" /></label><label className="form-label">Área (m²)<input name="area_sqm" type="number" min="0" step="0.01" placeholder="120" /></label></div>
-        <label className="form-label">Descrição<textarea name="description" rows={3} placeholder="Descreva os diferenciais do imóvel..." /></label>
-        <label className="form-label">Endereço completo<input name="full_address" required placeholder="Rua, número, bairro, cidade, estado e CEP" /></label>
-        <div className="form-three"><label className="form-label">Bairro<input name="neighborhood" /></label><label className="form-label">Cidade<input name="city" required /></label><label className="form-label">UF<input name="state" required minLength={2} maxLength={2} /></label></div>
-        <label className="form-label">CEP<input name="postal_code" placeholder="00000-000" /></label>
-        <div className="form-three"><label className="form-label">Quartos<input name="bedrooms" type="number" min="0" defaultValue="0" /></label><label className="form-label">Banheiros<input name="bathrooms" type="number" min="0" defaultValue="0" /></label><label className="form-label">Vagas<input name="parking_spaces" type="number" min="0" defaultValue="0" /></label></div>
+      {showForm ? <div className="modal-backdrop" role="presentation" onClick={() => !busy && setShowForm(false)}><div className="property-modal" role="dialog" aria-modal="true" aria-labelledby="new-property-title" onClick={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow">NOVO ANÚNCIO</span><h2 id="new-property-title">{editing ? "Editar imóvel" : "Cadastrar imóvel"}</h2></div><button type="button" onClick={() => setShowForm(false)} className="modal-close" aria-label="Fechar">×</button></div><form onSubmit={createProperty} key={editing?.id ?? "new"}>
+        <label className="form-label">Título do anúncio<input name="title" required defaultValue={editing?.title ?? ""} placeholder="Ex.: Casa com área gourmet" /></label>
+        <div className="form-two"><label className="form-label">Finalidade<select name="purpose" defaultValue={editing?.purpose ?? "venda"}><option value="venda">Venda</option><option value="aluguel">Aluguel</option></select></label><label className="form-label">Tipo<select name="property_type" defaultValue={editing?.property_type ?? "casa"}><option value="casa">Casa</option><option value="apartamento">Apartamento</option><option value="sobrado">Sobrado</option><option value="terreno">Terreno</option><option value="comercial">Comercial</option><option value="rural">Rural</option><option value="outro">Outro</option></select></label></div>
+        <div className="form-two"><label className="form-label">Preço (R$)<input name="price" type="number" min="0" step="0.01" required defaultValue={editing?.price ?? ""} placeholder="450000" /></label><label className="form-label">Área (m²)<input name="area_sqm" type="number" min="0" step="0.01" defaultValue={editing?.area_sqm ?? ""} placeholder="120" /></label></div>
+        <label className="form-label">Descrição<textarea name="description" rows={3} defaultValue={editing?.description ?? ""} placeholder="Descreva os diferenciais do imóvel..." /></label>
+        <label className="form-label">Endereço completo<input name="full_address" required defaultValue={editing?.full_address ?? ""} placeholder="Rua, número, bairro, cidade, estado e CEP" /></label>
+        <div className="form-three"><label className="form-label">Bairro<input name="neighborhood" defaultValue={editing?.neighborhood ?? ""} /></label><label className="form-label">Cidade<input name="city" required defaultValue={editing?.city ?? ""} /></label><label className="form-label">UF<input name="state" required minLength={2} maxLength={2} defaultValue={editing?.state ?? ""} /></label></div>
+        <label className="form-label">CEP<input name="postal_code" defaultValue="" placeholder="00000-000" /></label>
+        <div className="form-three"><label className="form-label">Quartos<input name="bedrooms" type="number" min="0" defaultValue={editing?.bedrooms ?? 0} /></label><label className="form-label">Banheiros<input name="bathrooms" type="number" min="0" defaultValue={editing?.bathrooms ?? 0} /></label><label className="form-label">Vagas<input name="parking_spaces" type="number" min="0" defaultValue={editing?.parking_spaces ?? 0} /></label></div>
         <label className="form-label">Fotografias (até 10 MB cada)<div className="upload-placeholder"><span>⇧</span><strong>Selecionar fotos</strong><small>JPG, PNG, WebP ou AVIF</small><input name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple /></div></label>
-        <label className="publish-check"><input type="checkbox" name="publish" defaultChecked /> Publicar imediatamente na vitrine</label>
+        <label className="publish-check"><input type="checkbox" name="publish" defaultChecked={editing ? editing.status === "published" : true} /> Publicar imediatamente na vitrine</label>
         {error ? <div className="form-error">{error}</div> : null}
-        <div className="modal-actions"><button type="button" className="button button-outline" disabled={busy} onClick={() => setShowForm(false)}>Cancelar</button><button type="submit" className="button button-dark" disabled={busy}>{busy ? "Salvando..." : "Salvar imóvel"}</button></div>
+        <div className="modal-actions"><button type="button" className="button button-outline" disabled={busy} onClick={() => { setShowForm(false); setEditing(null); }}>Cancelar</button><button type="submit" className="button button-dark" disabled={busy}>{busy ? "Salvando..." : editing ? "Salvar alterações" : "Salvar imóvel"}</button></div>
       </form></div></div> : null}
     </main>
   );
