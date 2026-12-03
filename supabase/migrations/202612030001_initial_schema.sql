@@ -126,6 +126,12 @@ create policy "Public can discover active tenants"
 on public.tenants for select to anon, authenticated
 using (status = 'active');
 
+create policy "Tenant members can update their tenant name"
+on public.tenants for update to authenticated
+using (id in (select private.current_user_tenant_ids()))
+with check (id in (select private.current_user_tenant_ids()));
+
+
 create policy "Public can resolve verified domains"
 on public.tenant_domains for select to anon, authenticated
 using (verified_at is not null);
@@ -250,6 +256,7 @@ using (
 
 -- Expose only the public tables used by the MVP Data API.
 grant select on public.tenants, public.tenant_domains, public.tenant_settings, public.properties, public.property_images to anon, authenticated;
+grant update (name) on public.tenants to authenticated;
 grant select on public.tenant_members to authenticated;
 grant insert, update, delete on public.properties, public.property_images to authenticated;
 grant update on public.tenant_settings to authenticated;
