@@ -28,7 +28,7 @@ export default function AuthForm() {
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { display_name: name.trim() } }
+          options: { data: { display_name: name.trim() }, emailRedirectTo: window.location.origin + "/auth/callback" }
         });
         if (authError) throw authError;
         if (data.session) {
