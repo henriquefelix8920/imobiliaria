@@ -112,6 +112,8 @@ as $$
   from public.tenant_members as tm
   where tm.user_id = (select auth.uid());
 $$;
+revoke all on function private.current_user_tenant_ids() from public;
+revoke all on function private.current_user_tenant_ids() from anon;
 grant execute on function private.current_user_tenant_ids() to authenticated;
 
 alter table public.tenants enable row level security;
