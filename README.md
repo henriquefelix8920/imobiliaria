@@ -80,7 +80,7 @@ Employee invitations, advanced role management, logo/banner uploads, geocoding c
 1. Register the domain in the platform admin panel. It remains marked as pending.
 2. Add the domain to the shared Vercel project and configure the exact DNS records that Vercel returns.
 3. Wait until Vercel confirms the domain and HTTPS certificate.
-4. Mark the matching `tenant_domains.verified_at` only after that verification; the public site resolves tenants only from a verified hostname match.
+4. Mark the matching `tenant_domains.verified_at` only after that verification; the public site resolves tenants only from a verified hostname match. The public catalogue is returned by `/api/public/catalog`, which checks the request hostname server-side.
 5. Never use the "first active tenant" fallback for a hostname that has not been verified. This avoids serving one customer's listings on another customer's domain.
 
 The first production Vercel hostnames for the Paraíso Lares tenant are seeded in the master Supabase database. New customer domains still need the Vercel/DNS verification step; this MVP does not automate that process yet.
@@ -91,3 +91,10 @@ The first production Vercel hostnames for the Paraíso Lares tenant are seeded i
 - Tenant switching for one user across multiple agencies is not enabled; use a separate owner account per agency for now.
 - Subscription billing, payment collection, automated suspension for overdue invoices, employee invitations, and full domain lifecycle automation are not implemented yet.
 - Before commercial operation, use a Vercel plan that permits commercial use and validate tenant isolation with separate owner accounts.
+
+
+## Public data isolation
+
+- Public browser code does not query the tenants, brand settings, properties, or property-image tables directly. It requests `/api/public/catalog`.
+- The API route reads the request hostname, finds a verified `tenant_domains` row, checks that the tenant is active, and returns only that tenant's published listings and images.
+- Apply `202612040002_domain_scoped_public_inventory.sql` together with the server-side catalogue code when promoting this release. It removes anonymous direct SELECT permissions and public table policies; applying it before the new API-backed frontend is deployed would break the currently published frontend.
