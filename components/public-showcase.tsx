@@ -8,7 +8,7 @@ import { demoCompany, demoProperties, formatCurrency, type Purpose } from "@/lib
 
 export default function PublicShowcase() {
   const [company, setCompany] = useState(demoCompany);
-  const [databaseReady, setDatabaseReady] = useState(false);\n  const [catalogLabel, setCatalogLabel] = useState("Catálogo de demonstração");
+  const [catalogLabel, setCatalogLabel] = useState("Catálogo de demonstração");
   const [purpose, setPurpose] = useState<"todos" | Purpose>("todos");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("Todos os tipos");
@@ -26,13 +26,13 @@ export default function PublicShowcase() {
           const { data: tenants } = await supabase.from("tenants").select("id").eq("status", "active").order("created_at").limit(1);
           tenantId = tenants?.[0]?.id;
         }
-        if (!tenantId) {\n          if (!cancelled) { setAllProperties([]); setDatabaseReady(true); setCatalogLabel("Domínio ainda não vinculado"); }\n          return;\n        }
+        if (!tenantId) {\n          if (!cancelled) { setAllProperties([]); setCatalogLabel("Domínio ainda não vinculado"); }\n          return;\n        }
         const [{ data: tenant }, { data: settings }, { data: rows }] = await Promise.all([
           supabase.from("tenants").select("name").eq("id", tenantId).single(),
           supabase.from("tenant_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
           supabase.from("properties").select("*").eq("tenant_id", tenantId).eq("status", "published").order("published_at", { ascending: false })
         ]);
-        if (cancelled) return;\n        if (!rows) { setAllProperties([]); setDatabaseReady(true); setCatalogLabel("Não foi possível carregar o catálogo"); return; }
+        if (cancelled) return;\n        if (!rows) { setAllProperties([]);  setCatalogLabel("Não foi possível carregar o catálogo"); return; }
         const { data: photos } = rows.length ? await supabase.from("property_images").select("property_id,storage_path,sort_order").eq("tenant_id", tenantId).order("sort_order") : { data: [] };
         const photoMap = new Map<string, string[]>();
         (photos ?? []).forEach((photo: { property_id: string; storage_path: string }) => {
