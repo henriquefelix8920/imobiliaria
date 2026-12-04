@@ -37,6 +37,25 @@ export async function POST(request: NextRequest) {
       await admin.from("tenants").delete().eq("id", tenant.id);
       throw settingsError;
     }
+
+    const { count: platformAdminCount, error: platformAdminCountError } = await admin
+      .from("platform_admins")
+      .select("user_id", { count: "exact", head: true });
+    if (platformAdminCountError) {
+      await admin.from("tenants").delete().eq("id", tenant.id);
+      throw platformAdminCountError;
+    }
+
+    if ((platformAdminCount ?? 0) === 0) {
+      const { error: platformAdminError } = await admin
+        .from("platform_admins")
+        .insert({ user_id: user.id });
+      if (platformAdminError) {
+        await admin.from("tenants").delete().eq("id", tenant.id);
+        throw platformAdminError;
+      }
+    }
+
     return NextResponse.json({ ok: true, tenantId: tenant.id });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro inesperado ao configurar a imobiliária.";
