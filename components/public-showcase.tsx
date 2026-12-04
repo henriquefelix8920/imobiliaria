@@ -145,7 +145,7 @@ export default function PublicShowcase({ demoMode = false }: { demoMode?: boolea
                 </Link>
                 <div className="property-info">
                   <div className="property-price">{formatCurrency(property.price, property.purpose)}</div>
-                  <Link href={"/imovel/" + property.slug} className="property-title">{property.title}</Link>
+                  <Link href={(basePath ? basePath + "/imovel/" : "/imovel/") + property.slug} className="property-title">{property.title}</Link>
                   <div className="property-location">⌖ {property.neighborhood}, {property.city} · {property.state}</div>
                   <div className="property-specs">
                     {property.bedrooms > 0 ? <span>♧ {property.bedrooms} quartos</span> : null}
