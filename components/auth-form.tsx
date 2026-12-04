@@ -15,6 +15,11 @@ export default function AuthForm() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  function getNextPath() {
+    const next = new URLSearchParams(window.location.search).get("next");
+    return next && next.startsWith("/") && !next.startsWith("//") ? next : "/painel";
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -32,7 +37,7 @@ export default function AuthForm() {
         });
         if (authError) throw authError;
         if (data.session) {
-          router.push("/painel");
+          router.push(getNextPath());
           router.refresh();
         } else {
           setMessage("Conta criada. Confira seu e-mail para confirmar o cadastro e depois entre no painel. No ambiente de demonstração, você pode desativar a confirmação de e-mail em Authentication → Sign In / Providers → Email no Supabase.");
@@ -43,7 +48,7 @@ export default function AuthForm() {
           password
         });
         if (authError) throw authError;
-        router.push("/painel");
+        router.push(getNextPath());
         router.refresh();
       }
     } catch (err) {
