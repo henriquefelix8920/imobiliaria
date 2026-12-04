@@ -31,6 +31,7 @@ export default function DemoAdminDashboard() {
   const [heroSubtitle, setHeroSubtitle] = useState(demoCompany.heroSubtitle);
   const [primary, setPrimary] = useState(demoCompany.primaryColor);
   const [accent, setAccent] = useState(demoCompany.accentColor);
+  const [selectedPhotos, setSelectedPhotos] = useState<string[]>([]);
 
   const filtered = useMemo(
     () => items.filter((item) => (item.title + " " + item.neighborhood + " " + item.city).toLowerCase().includes(search.toLowerCase())),
@@ -38,12 +39,14 @@ export default function DemoAdminDashboard() {
   );
 
   function openNew() {
+    setSelectedPhotos([]);
     setEditing(null);
     setDraft(initialDraft);
     setShowForm(true);
   }
 
   function openEdit(item: Property) {
+    setSelectedPhotos([]);
     setEditing(item);
     setDraft({
       title: item.title,
@@ -56,6 +59,18 @@ export default function DemoAdminDashboard() {
       bedrooms: String(item.bedrooms)
     });
     setShowForm(true);
+  }
+
+  function handlePhotoSelection(event: React.ChangeEvent<HTMLInputElement>) {
+    const incoming = Array.from(event.target.files ?? []);
+    const allowed = incoming.filter((file) => file.type.startsWith("image/") && file.size <= 10 * 1024 * 1024).slice(0, 8);
+    const rejected = incoming.length - allowed.length;
+    setSelectedPhotos(allowed.map((file) => URL.createObjectURL(file)));
+    if (rejected > 0) {
+      setNotice("Algumas fotos foram ignoradas. Escolha até 8 imagens, com no máximo 10 MB cada.");
+    } else if (allowed.length > 0) {
+      setNotice(allowed.length + " foto(s) selecionada(s). Confira as miniaturas antes de salvar.");
+    }
   }
 
   function saveDemoProperty(event: React.FormEvent<HTMLFormElement>) {
@@ -72,13 +87,16 @@ export default function DemoAdminDashboard() {
         area: Number(draft.area) || 0,
         neighborhood: draft.neighborhood,
         city: draft.city,
-        bedrooms: Number(draft.bedrooms) || 0
+        bedrooms: Number(draft.bedrooms) || 0,
+        image: selectedPhotos[0] ?? item.image,
+        images: [...(item.images?.length ? item.images : [item.image]), ...selectedPhotos]
       } : item));
       setNotice("Alterações simuladas nesta demonstração. Nada foi enviado a um banco de dados.");
     } else {
       const id = "demo-" + String(items.length + 1).padStart(3, "0");
       const slug = title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-      const image = demoProperties[0].image;
+      const image = selectedPhotos[0] ?? demoProperties[0].image;
+      const images = selectedPhotos.length > 0 ? selectedPhotos : [image];
       const next: Property = {
         id, slug, title,
         purpose: draft.purpose,
@@ -94,7 +112,7 @@ export default function DemoAdminDashboard() {
         state: "MG",
         description: "Anúncio ilustrativo criado durante a demonstração do painel.",
         image,
-        images: [image],
+        images,
         status: "publicado"
       };
       setItems((current) => [next, ...current]);
@@ -103,6 +121,7 @@ export default function DemoAdminDashboard() {
     setShowForm(false);
     setEditing(null);
     setDraft(initialDraft);
+    setSelectedPhotos([]);
   }
 
   function toggleStatus(item: Property) {
@@ -227,7 +246,33 @@ export default function DemoAdminDashboard() {
             <div className="form-two"><label className="form-label">Preço (R$)<input type="number" min="0" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} required /></label><label className="form-label">Área (m²)<input type="number" min="0" value={draft.area} onChange={(e) => setDraft({ ...draft, area: e.target.value })} /></label></div>
             <div className="form-two"><label className="form-label">Bairro<input value={draft.neighborhood} onChange={(e) => setDraft({ ...draft, neighborhood: e.target.value })} /></label><label className="form-label">Cidade<input value={draft.city} onChange={(e) => setDraft({ ...draft, city: e.target.value })} required /></label></div>
             <label className="form-label">Quartos<input type="number" min="0" value={draft.bedrooms} onChange={(e) => setDraft({ ...draft, bedrooms: e.target.value })} /></label>
-            <div className="form-success">Fotos e publicação são simuladas nesta demonstração.</div>
+            <label className="form-label">Fotos do imóvel
+              <div className="upload-placeholder">
+                <span>⇧</span>
+                <strong>Selecionar fotos do computador</strong>
+                <small>JPG, PNG, WebP ou AVIF · até 8 fotos · 10 MB por foto</small>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple onChange={handlePhotoSelection} />
+              </div>
+            </label>
+            {editing?.images?.length ? <div>
+              <strong className="form-label">Fotos já cadastradas</strong>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))", gap: "10px", marginTop: "8px" }}>
+                {editing.images.map((photo, index) => <div key={photo + index}>
+                  <Image src={photo} alt={"Foto atual " + (index + 1)} width={140} height={100} unoptimized style={{ width: "100%", height: "76px", objectFit: "cover", borderRadius: "8px" }} />
+                  <small>Foto {index + 1}</small>
+                </div>)}
+              </div>
+            </div> : null}
+            {selectedPhotos.length > 0 ? <div>
+              <strong className="form-label">Prévia das fotos selecionadas ({selectedPhotos.length})</strong>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))", gap: "10px", marginTop: "8px" }}>
+                {selectedPhotos.map((photo, index) => <div key={photo}>
+                  <Image src={photo} alt={"Nova foto " + (index + 1)} width={140} height={100} unoptimized style={{ width: "100%", height: "76px", objectFit: "cover", borderRadius: "8px" }} />
+                  <small>Nova foto {index + 1}</small>
+                </div>)}
+              </div>
+            </div> : null}
+            <div className="form-success">As fotos selecionadas serão exibidas no painel durante esta demonstração. Nenhum arquivo será enviado ao servidor ou armazenado em uma conta real.</div>
             <div className="modal-actions"><button type="button" className="button button-outline" onClick={() => setShowForm(false)}>Cancelar</button><button type="submit" className="button button-dark">Salvar exemplo</button></div>
           </form>
         </div>
