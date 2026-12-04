@@ -8,7 +8,7 @@ import { demoCompany, demoProperties, formatCurrency, type Purpose } from "@/lib
 
 export default function PublicShowcase() {
   const [company, setCompany] = useState(demoCompany);
-  const [databaseReady, setDatabaseReady] = useState(false);
+  const [databaseReady, setDatabaseReady] = useState(false);\n  const [catalogLabel, setCatalogLabel] = useState("Catálogo de demonstração");
   const [purpose, setPurpose] = useState<"todos" | Purpose>("todos");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("Todos os tipos");
@@ -19,20 +19,20 @@ export default function PublicShowcase() {
       try {
         const supabase = createSupabaseBrowserClient();
         if (!supabase) return;
-        const host = window.location.host.toLowerCase();
+        const host = window.location.hostname.toLowerCase();
         const { data: domain } = await supabase.from("tenant_domains").select("tenant_id").eq("domain", host).not("verified_at", "is", null).maybeSingle();
         let tenantId = domain?.tenant_id as string | undefined;
         if (!tenantId) {
           const { data: tenants } = await supabase.from("tenants").select("id").eq("status", "active").order("created_at").limit(1);
           tenantId = tenants?.[0]?.id;
         }
-        if (!tenantId) return;
+        if (!tenantId) {\n          if (!cancelled) { setAllProperties([]); setDatabaseReady(true); setCatalogLabel("Domínio ainda não vinculado"); }\n          return;\n        }
         const [{ data: tenant }, { data: settings }, { data: rows }] = await Promise.all([
           supabase.from("tenants").select("name").eq("id", tenantId).single(),
           supabase.from("tenant_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
           supabase.from("properties").select("*").eq("tenant_id", tenantId).eq("status", "published").order("published_at", { ascending: false })
         ]);
-        if (!rows || cancelled) return;
+        if (cancelled) return;\n        if (!rows) { setAllProperties([]); setDatabaseReady(true); setCatalogLabel("Não foi possível carregar o catálogo"); return; }
         const { data: photos } = rows.length ? await supabase.from("property_images").select("property_id,storage_path,sort_order").eq("tenant_id", tenantId).order("sort_order") : { data: [] };
         const photoMap = new Map<string, string[]>();
         (photos ?? []).forEach((photo: { property_id: string; storage_path: string }) => {
@@ -46,7 +46,7 @@ export default function PublicShowcase() {
         if (cancelled) return;
         setAllProperties(mapped);
         setCompany({ ...demoCompany, name: tenant?.name ?? company.name, tagline: settings?.hero_subtitle ?? demoCompany.tagline, whatsapp: settings?.whatsapp ?? "", email: settings?.public_email ?? "", address: settings?.public_address ?? "", primaryColor: settings?.primary_color ?? demoCompany.primaryColor, accentColor: settings?.accent_color ?? demoCompany.accentColor, heroTitle: settings?.hero_title ?? company.heroTitle, heroSubtitle: settings?.hero_subtitle ?? company.heroSubtitle });
-        setDatabaseReady(true);
+        setDatabaseReady(true);\n        setCatalogLabel("Catálogo atualizado");
       } catch {
         // O modo demonstração permanece disponível quando o Supabase ainda não foi configurado.
       }
@@ -83,7 +83,7 @@ export default function PublicShowcase() {
         <div className="hero-image" />
         <div className="hero-shade" />
         <div className="hero-content">
-          <span className="eyebrow eyebrow-light">HORIZONTE IMÓVEIS · FRUTAL, MG</span>
+          <span className="eyebrow eyebrow-light">{company.name.toUpperCase()}</span>
           <h1>{company.heroTitle}</h1>
           <p>{company.heroSubtitle}</p>
           <div className="hero-search">
@@ -124,7 +124,7 @@ export default function PublicShowcase() {
 
       <section className="listing-section" id="imoveis">
         <div className="section-heading">
-          <div><span className="eyebrow">NOSSA VITRINE</span><h2>Encontre seu próximo endereço.</h2><p>Explore imóveis para comprar ou alugar em Frutal e região.</p></div>
+          <div><span className="eyebrow">NOSSA VITRINE</span><h2>Encontre seu próximo endereço.</h2><p>Explore imóveis para comprar ou alugar na sua cidade e região.</p></div>
           <div className="listing-count"><strong>{properties.length.toString().padStart(2, "0")}</strong><span>imóveis disponíveis</span></div>
         </div>
         <div className="filter-row">
@@ -133,7 +133,7 @@ export default function PublicShowcase() {
             <button className={purpose === "venda" ? "filter-pill active" : "filter-pill"} onClick={() => setPurpose("venda")}>Comprar</button>
             <button className={purpose === "aluguel" ? "filter-pill active" : "filter-pill"} onClick={() => setPurpose("aluguel")}>Alugar</button>
           </div>
-          <span className="results-note">{databaseReady ? "Catálogo atualizado" : "Catálogo de demonstração"} · {properties.length} resultados</span>
+          <span className="results-note">{catalogLabel} · {properties.length} resultados</span>
         </div>
         {properties.length > 0 ? (
           <div className="property-grid">
@@ -170,7 +170,7 @@ export default function PublicShowcase() {
 
       <footer className="public-footer">
         <Link className="brand brand-footer" href="/"><span className="brand-mark">H</span><span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span></Link>
-        <span>© 2026 Horizonte Imóveis. Conteúdo ilustrativo para demonstração.</span>
+        <span>© 2026 {company.name}.</span>
         <span>{company.address}</span>
       </footer>
     </main>
