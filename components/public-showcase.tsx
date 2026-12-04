@@ -13,44 +13,103 @@ export default function PublicShowcase() {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("Todos os tipos");
   const [allProperties, setAllProperties] = useState(demoProperties);
+
   useEffect(() => {
     let cancelled = false;
+
     async function loadPublicInventory() {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) return;
+
       try {
-        const supabase = createSupabaseBrowserClient();
-        if (!supabase) return;
         const host = window.location.hostname.toLowerCase();
-        const { data: domain } = await supabase.from("tenant_domains").select("tenant_id").eq("domain", host).not("verified_at", "is", null).maybeSingle();
-        let tenantId = domain?.tenant_id as string | undefined;
+        const { data: domain, error: domainError } = await supabase
+          .from("tenant_domains")
+          .select("tenant_id")
+          .eq("domain", host)
+          .not("verified_at", "is", null)
+          .maybeSingle();
+
+        if (domainError) throw domainError;
+
+        const tenantId = domain?.tenant_id as string | undefined;
         if (!tenantId) {
-          const { data: tenants } = await supabase.from("tenants").select("id").eq("status", "active").order("created_at").limit(1);
-          tenantId = tenants?.[0]?.id;
+          if (!cancelled) {
+            setAllProperties([]);
+            setCatalogLabel("Domínio ainda não vinculado");
+          }
+          return;
         }
-        if (!tenantId) {\n          if (!cancelled) { setAllProperties([]); setCatalogLabel("Domínio ainda não vinculado"); }\n          return;\n        }
-        const [{ data: tenant }, { data: settings }, { data: rows }] = await Promise.all([
+
+        const [{ data: tenant }, { data: settings }, { data: rows, error: propertiesError }] = await Promise.all([
           supabase.from("tenants").select("name").eq("id", tenantId).single(),
           supabase.from("tenant_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
           supabase.from("properties").select("*").eq("tenant_id", tenantId).eq("status", "published").order("published_at", { ascending: false })
         ]);
-        if (cancelled) return;\n        if (!rows) { setAllProperties([]);  setCatalogLabel("Não foi possível carregar o catálogo"); return; }
-        const { data: photos } = rows.length ? await supabase.from("property_images").select("property_id,storage_path,sort_order").eq("tenant_id", tenantId).order("sort_order") : { data: [] };
+
+        if (propertiesError) throw propertiesError;
+        if (cancelled) return;
+
+        const { data: photos, error: photosError } = rows.length
+          ? await supabase.from("property_images").select("property_id,storage_path,sort_order").eq("tenant_id", tenantId).order("sort_order")
+          : { data: [], error: null };
+
+        if (photosError) throw photosError;
+
         const photoMap = new Map<string, string[]>();
         (photos ?? []).forEach((photo: { property_id: string; storage_path: string }) => {
           const url = supabase.storage.from("property-images").getPublicUrl(photo.storage_path).data.publicUrl;
           photoMap.set(photo.property_id, [...(photoMap.get(photo.property_id) ?? []), url]);
         });
+
         const mapped = rows.map((row: any) => {
           const images = photoMap.get(row.id) ?? [];
-          return { id: row.id, slug: row.slug, title: row.title, purpose: row.purpose, price: Number(row.price), type: row.property_type, bedrooms: row.bedrooms, bathrooms: row.bathrooms, parking: row.parking_spaces, area: Number(row.area_sqm), fullAddress: row.full_address, neighborhood: row.neighborhood ?? "", city: row.city, state: row.state, description: row.description, image: images[0] ?? demoProperties[0].image, images, featured: row.featured, status: "publicado" as const };
+          return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            purpose: row.purpose,
+            price: Number(row.price),
+            type: row.property_type,
+            bedrooms: row.bedrooms,
+            bathrooms: row.bathrooms,
+            parking: row.parking_spaces,
+            area: Number(row.area_sqm),
+            fullAddress: row.full_address,
+            neighborhood: row.neighborhood ?? "",
+            city: row.city,
+            state: row.state,
+            description: row.description,
+            image: images[0] ?? demoProperties[0].image,
+            images,
+            featured: row.featured,
+            status: "publicado" as const
+          };
         });
+
         if (cancelled) return;
         setAllProperties(mapped);
-        setCompany({ ...demoCompany, name: tenant?.name ?? company.name, tagline: settings?.hero_subtitle ?? demoCompany.tagline, whatsapp: settings?.whatsapp ?? "", email: settings?.public_email ?? "", address: settings?.public_address ?? "", primaryColor: settings?.primary_color ?? demoCompany.primaryColor, accentColor: settings?.accent_color ?? demoCompany.accentColor, heroTitle: settings?.hero_title ?? company.heroTitle, heroSubtitle: settings?.hero_subtitle ?? company.heroSubtitle });
-        setDatabaseReady(true);\n        setCatalogLabel("Catálogo atualizado");
+        setCompany({
+          ...demoCompany,
+          name: tenant?.name ?? demoCompany.name,
+          tagline: settings?.hero_subtitle ?? demoCompany.tagline,
+          whatsapp: settings?.whatsapp ?? "",
+          email: settings?.public_email ?? "",
+          address: settings?.public_address ?? "",
+          primaryColor: settings?.primary_color ?? demoCompany.primaryColor,
+          accentColor: settings?.accent_color ?? demoCompany.accentColor,
+          heroTitle: settings?.hero_title ?? company.heroTitle,
+          heroSubtitle: settings?.hero_subtitle ?? company.heroSubtitle
+        });
+        setCatalogLabel("Catálogo atualizado");
       } catch {
-        // O modo demonstração permanece disponível quando o Supabase ainda não foi configurado.
+        if (!cancelled) {
+          setAllProperties([]);
+          setCatalogLabel("Não foi possível carregar o catálogo");
+        }
       }
     }
+
     void loadPublicInventory();
     return () => { cancelled = true; };
   }, []);
@@ -67,7 +126,7 @@ export default function PublicShowcase() {
     <main className="public-site" style={{ "--green": company.primaryColor, "--gold": company.accentColor } as React.CSSProperties}>
       <div className="announcement"><span>✦</span> Encontre um lugar para viver novas histórias</div>
       <header className="public-header">
-        <Link className="brand" href="/" aria-label="Horizonte Imóveis - início">
+        <Link className="brand" href="/" aria-label={company.name + " - início"}>
           <span className="brand-mark">H</span>
           <span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span>
         </Link>
