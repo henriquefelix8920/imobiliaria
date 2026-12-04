@@ -16,91 +16,28 @@ export default function PublicShowcase() {
 
   useEffect(() => {
     let cancelled = false;
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
 
     async function loadPublicInventory() {
-      const supabase = createSupabaseBrowserClient();
-      if (!supabase) return;
-
       try {
-        const host = window.location.hostname.toLowerCase();
-        const { data: domain, error: domainError } = await supabase
-          .from("tenant_domains")
-          .select("tenant_id")
-          .eq("domain", host)
-          .not("verified_at", "is", null)
-          .maybeSingle();
-
-        if (domainError) throw domainError;
-
-        const tenantId = domain?.tenant_id as string | undefined;
-        if (!tenantId) {
+        const response = await fetch("/api/public/catalog", { cache: "no-store" });
+        if (response.status === 404) {
           if (!cancelled) {
             setAllProperties([]);
             setCatalogLabel("Domínio ainda não vinculado");
           }
           return;
         }
+        if (!response.ok) throw new Error("Falha ao carregar vitrine.");
 
-        const [{ data: tenant }, { data: settings }, { data: rows, error: propertiesError }] = await Promise.all([
-          supabase.from("tenants").select("name").eq("id", tenantId).single(),
-          supabase.from("tenant_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
-          supabase.from("properties").select("*").eq("tenant_id", tenantId).eq("status", "published").order("published_at", { ascending: false })
-        ]);
-
-        if (propertiesError) throw propertiesError;
+        const result = await response.json() as {
+          company?: Partial<typeof demoCompany>;
+          properties?: typeof demoProperties;
+        };
         if (cancelled) return;
-
-        const { data: photos, error: photosError } = rows.length
-          ? await supabase.from("property_images").select("property_id,storage_path,sort_order").eq("tenant_id", tenantId).order("sort_order")
-          : { data: [], error: null };
-
-        if (photosError) throw photosError;
-
-        const photoMap = new Map<string, string[]>();
-        (photos ?? []).forEach((photo: { property_id: string; storage_path: string }) => {
-          const url = supabase.storage.from("property-images").getPublicUrl(photo.storage_path).data.publicUrl;
-          photoMap.set(photo.property_id, [...(photoMap.get(photo.property_id) ?? []), url]);
-        });
-
-        const mapped = rows.map((row: any) => {
-          const images = photoMap.get(row.id) ?? [];
-          return {
-            id: row.id,
-            slug: row.slug,
-            title: row.title,
-            purpose: row.purpose,
-            price: Number(row.price),
-            type: row.property_type,
-            bedrooms: row.bedrooms,
-            bathrooms: row.bathrooms,
-            parking: row.parking_spaces,
-            area: Number(row.area_sqm),
-            fullAddress: row.full_address,
-            neighborhood: row.neighborhood ?? "",
-            city: row.city,
-            state: row.state,
-            description: row.description,
-            image: images[0] ?? demoProperties[0].image,
-            images,
-            featured: row.featured,
-            status: "publicado" as const
-          };
-        });
-
-        if (cancelled) return;
-        setAllProperties(mapped);
-        setCompany({
-          ...demoCompany,
-          name: tenant?.name ?? demoCompany.name,
-          tagline: settings?.hero_subtitle ?? demoCompany.tagline,
-          whatsapp: settings?.whatsapp ?? "",
-          email: settings?.public_email ?? "",
-          address: settings?.public_address ?? "",
-          primaryColor: settings?.primary_color ?? demoCompany.primaryColor,
-          accentColor: settings?.accent_color ?? demoCompany.accentColor,
-          heroTitle: settings?.hero_title ?? company.heroTitle,
-          heroSubtitle: settings?.hero_subtitle ?? company.heroSubtitle
-        });
+        setCompany({ ...demoCompany, ...(result.company ?? {}) });
+        setAllProperties(result.properties ?? []);
         setCatalogLabel("Catálogo atualizado");
       } catch {
         if (!cancelled) {
