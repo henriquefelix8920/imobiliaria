@@ -74,7 +74,7 @@ export default function PublicShowcase({ demoMode = false }: { demoMode?: boolea
           <a href="#imoveis" onClick={() => setPurpose("aluguel")}>Alugar</a>
           <a href="#sobre">Sobre nós</a>
         </nav>
-        <Link className="button button-outline button-small" href="/painel">Acessar painel <span>↗</span></Link>
+        <Link className="button button-outline button-small" href={demoMode ? "/demonstracao/painel" : "/painel"}>Acessar painel <span>↗</span></Link>
       </header>
 
       <section className="hero">
