@@ -46,10 +46,10 @@ O repositório começa com uma demonstração navegável e dados de exemplo. O b
 ## First-time setup
 
 1. Create a dedicated Supabase project for this repository. Do not reuse a database that belongs to another product.
-2. Apply the SQL migration in supabase/migrations/202612030001_initial_schema.sql to that project.
+2. Apply all SQL migrations in `supabase/migrations` in filename order, including the initial schema, tenant indexes, and `platform_admins`.
 3. Add these environment variables to local development and Vercel: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SECRET_KEY (server-only; never add the NEXT_PUBLIC_ prefix).
 4. In Supabase Auth, configure the site URL and redirect URL /auth/callback for local development and the deployed domain. Disable email confirmation only for a disposable demo, or keep it enabled and verify the mailbox.
-5. Create the first Auth account from /login. After signing in, open /painel and complete the one-time first-tenant setup.
+5. Create the first Auth account from `/login`. After signing in, open `/painel` and complete the one-time first-tenant setup. In a fresh database, this first owner is also registered as the initial platform administrator.
 6. Create a listing, upload photos, publish it, and confirm it appears on the public homepage.
 
 The SUPABASE_SECRET_KEY is used only by the protected /api/bootstrap route to create the initial tenant and owner membership. It must remain a server environment variable. Never paste it into GitHub or client-side code.
