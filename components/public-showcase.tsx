@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { demoCompany, demoProperties, formatCurrency, type Purpose } from "@/lib/demo-data";
 
-export default function PublicShowcase() {
+export default function PublicShowcase({ demoMode = false }: { demoMode?: boolean }) {
   const [company, setCompany] = useState(demoCompany);
   const [catalogLabel, setCatalogLabel] = useState("Catálogo de demonstração");
   const [purpose, setPurpose] = useState<"todos" | Purpose>("todos");
@@ -15,6 +15,7 @@ export default function PublicShowcase() {
   const [allProperties, setAllProperties] = useState(demoProperties);
 
   useEffect(() => {
+    if (demoMode) return;
     let cancelled = false;
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
@@ -49,8 +50,9 @@ export default function PublicShowcase() {
 
     void loadPublicInventory();
     return () => { cancelled = true; };
-  }, []);
+  }, [demoMode]);
 
+  const basePath = demoMode ? "/demonstracao" : "";
   const properties = useMemo(() => allProperties.filter((property) => {
     const matchesPurpose = purpose === "todos" || property.purpose === purpose;
     const haystack = (property.title + " " + property.neighborhood + " " + property.city + " " + property.type).toLowerCase();
@@ -61,9 +63,9 @@ export default function PublicShowcase() {
 
   return (
     <main className="public-site" style={{ "--green": company.primaryColor, "--gold": company.accentColor } as React.CSSProperties}>
-      <div className="announcement"><span>✦</span> Encontre um lugar para viver novas histórias</div>
+      <div className="announcement"><span>✦</span> {demoMode ? "AMBIENTE DE DEMONSTRAÇÃO · Dados e imóveis ilustrativos" : "Encontre um lugar para viver novas histórias"}</div>
       <header className="public-header">
-        <Link className="brand" href="/" aria-label={company.name + " - início"}>
+        <Link className="brand" href={basePath || "/"} aria-label={company.name + " - início"}>
           <span className="brand-mark">H</span>
           <span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span>
         </Link>
@@ -135,7 +137,7 @@ export default function PublicShowcase() {
           <div className="property-grid">
             {properties.map((property) => (
               <article className="property-card" key={property.id}>
-                <Link href={"/imovel/" + property.slug} className="property-image-wrap">
+                <Link href={(basePath ? basePath + "/imovel/" : "/imovel/") + property.slug} className="property-image-wrap">
                   <Image src={property.image} alt={property.title} fill sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw" unoptimized className="property-image" />
                   <span className="property-badge">{property.purpose === "venda" ? "À VENDA" : "PARA ALUGAR"}</span>
                   {property.featured ? <span className="featured-badge">DESTAQUE</span> : null}
@@ -165,7 +167,7 @@ export default function PublicShowcase() {
       </section>
 
       <footer className="public-footer">
-        <Link className="brand brand-footer" href="/"><span className="brand-mark">H</span><span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span></Link>
+        <Link className="brand brand-footer" href={basePath || "/"}><span className="brand-mark">H</span><span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span></Link>
         <span>© 2026 {company.name}.</span>
         <span>{company.address}</span>
       </footer>
