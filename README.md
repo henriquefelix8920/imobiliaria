@@ -65,3 +65,29 @@ The SUPABASE_SECRET_KEY is used only by the protected /api/bootstrap route to cr
 - Google Maps embed based on the full property address.
 
 Employee invitations, advanced role management, logo/banner uploads, geocoding coordinates, and custom-domain onboarding still need a follow-up implementation pass.
+
+
+## Platform administrator
+
+- The internal control panel is available at `/central`.
+- Access is granted only to accounts listed in `public.platform_admins`. The table has RLS enabled and no direct grants for `anon` or `authenticated`; server routes read it with the Supabase secret key.
+- The platform admin can create tenants, optionally invite/link an owner, register a custom domain as pending, and suspend/reactivate a tenant.
+- Owner invitation links return to `/auth/callback`. Keep the Supabase Auth redirect allow-list limited to the production site and the required Vercel preview pattern.
+- An existing account already assigned to another tenant cannot be reused as the owner of a second tenant in this MVP. Use a distinct account per real-estate agency until a tenant-switcher is implemented.
+
+## Custom domain lifecycle
+
+1. Register the domain in the platform admin panel. It remains marked as pending.
+2. Add the domain to the shared Vercel project and configure the exact DNS records that Vercel returns.
+3. Wait until Vercel confirms the domain and HTTPS certificate.
+4. Mark the matching `tenant_domains.verified_at` only after that verification; the public site resolves tenants only from a verified hostname match.
+5. Never use the "first active tenant" fallback for a hostname that has not been verified. This avoids serving one customer's listings on another customer's domain.
+
+The first production Vercel hostnames for the Paraíso Lares tenant are seeded in the master Supabase database. New customer domains still need the Vercel/DNS verification step; this MVP does not automate that process yet.
+
+## Current platform limits
+
+- The platform administrator and tenant registration flow are implemented, but domain attachment/DNS verification is still a manual operational step.
+- Tenant switching for one user across multiple agencies is not enabled; use a separate owner account per agency for now.
+- Subscription billing, payment collection, automated suspension for overdue invoices, employee invitations, and full domain lifecycle automation are not implemented yet.
+- Before commercial operation, use a Vercel plan that permits commercial use and validate tenant isolation with separate owner accounts.
