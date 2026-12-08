@@ -2,16 +2,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { demoCompany, formatCurrency, getWhatsAppLink, type Property } from "@/lib/demo-data";
 
-export default function PropertyDetail({ property, company = demoCompany }: { property: Property; company?: typeof demoCompany }) {
+export default function PropertyDetail({ property, company = demoCompany, homeHref = "/" }: { property: Property; company?: typeof demoCompany; homeHref?: string }) {
   const mapQuery = encodeURIComponent(property.fullAddress);
   return (
     <main className="detail-page">
       <header className="public-header detail-header">
-        <Link className="brand" href="/"><span className="brand-mark">H</span><span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span></Link>
-        <Link className="button button-outline button-small" href="/">← Voltar à vitrine</Link>
+        <Link className="brand" href={homeHref}><span className="brand-mark">H</span><span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span></Link>
+        <Link className="button button-outline button-small" href={homeHref}>← Voltar à vitrine</Link>
       </header>
       <div className="detail-container">
-        <div className="detail-breadcrumb"><Link href="/">Início</Link><span>/</span><span>{property.title}</span></div>
+        <div className="detail-breadcrumb"><Link href={homeHref}>Início</Link><span>/</span><span>{property.title}</span></div>
         <div className="detail-heading">
           <div><span className="eyebrow">{property.purpose === "venda" ? "IMÓVEL À VENDA" : "IMÓVEL PARA ALUGAR"} · CÓDIGO {property.id}</span><h1>{property.title}</h1><p>⌖ {property.fullAddress}</p></div>
           <div className="detail-price">{formatCurrency(property.price, property.purpose)}</div>
@@ -39,7 +39,7 @@ export default function PropertyDetail({ property, company = demoCompany }: { pr
           </aside>
         </div>
       </div>
-      <footer className="public-footer"><span>© 2026 {company.name}. Conteúdo ilustrativo.</span><Link href="/">Voltar para a vitrine</Link></footer>
+      <footer className="public-footer"><span>© 2026 {company.name}. Conteúdo ilustrativo.</span><Link href={homeHref}>Voltar para a vitrine</Link></footer>
     </main>
   );
 }

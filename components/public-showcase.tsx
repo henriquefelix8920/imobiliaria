@@ -6,55 +6,71 @@ import { useEffect, useMemo, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { demoCompany, demoProperties, formatCurrency, type Purpose } from "@/lib/demo-data";
 
-export default function PublicShowcase() {
+export default function PublicShowcase({ demoMode = false }: { demoMode?: boolean }) {
   const [company, setCompany] = useState(demoCompany);
-  const [databaseReady, setDatabaseReady] = useState(false);
+  const [catalogLabel, setCatalogLabel] = useState("Catálogo de demonstração");
   const [purpose, setPurpose] = useState<"todos" | Purpose>("todos");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("Todos os tipos");
   const [allProperties, setAllProperties] = useState(demoProperties);
+
   useEffect(() => {
+    if (demoMode) return;
     let cancelled = false;
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+
     async function loadPublicInventory() {
       try {
-        const supabase = createSupabaseBrowserClient();
-        if (!supabase) return;
-        const host = window.location.host.toLowerCase();
-        const { data: domain } = await supabase.from("tenant_domains").select("tenant_id").eq("domain", host).not("verified_at", "is", null).maybeSingle();
-        let tenantId = domain?.tenant_id as string | undefined;
-        if (!tenantId) {
-          const { data: tenants } = await supabase.from("tenants").select("id").eq("status", "active").order("created_at").limit(1);
-          tenantId = tenants?.[0]?.id;
+        const response = await fetch("/api/public/catalog", { cache: "no-store" });
+        if (response.status === 404) {
+          // Vercel preview URLs are used as the public demo and are not tenant domains.
+          // Keep the sample catalogue visible there instead of clearing the list after hydration.
+          const hostname = window.location.hostname.toLowerCase();
+          const isDemoHost =
+            hostname === "localhost" ||
+            hostname === "127.0.0.1" ||
+            hostname.endsWith(".vercel.app");
+
+          if (!cancelled) {
+            setAllProperties(isDemoHost ? demoProperties : []);
+            setCatalogLabel(isDemoHost ? "Catálogo de demonstração" : "Domínio ainda não vinculado");
+          }
+          return;
         }
-        if (!tenantId) return;
-        const [{ data: tenant }, { data: settings }, { data: rows }] = await Promise.all([
-          supabase.from("tenants").select("name").eq("id", tenantId).single(),
-          supabase.from("tenant_settings").select("*").eq("tenant_id", tenantId).maybeSingle(),
-          supabase.from("properties").select("*").eq("tenant_id", tenantId).eq("status", "published").order("published_at", { ascending: false })
-        ]);
-        if (!rows || cancelled) return;
-        const { data: photos } = rows.length ? await supabase.from("property_images").select("property_id,storage_path,sort_order").eq("tenant_id", tenantId).order("sort_order") : { data: [] };
-        const photoMap = new Map<string, string[]>();
-        (photos ?? []).forEach((photo: { property_id: string; storage_path: string }) => {
-          const url = supabase.storage.from("property-images").getPublicUrl(photo.storage_path).data.publicUrl;
-          photoMap.set(photo.property_id, [...(photoMap.get(photo.property_id) ?? []), url]);
-        });
-        const mapped = rows.map((row: any) => {
-          const images = photoMap.get(row.id) ?? [];
-          return { id: row.id, slug: row.slug, title: row.title, purpose: row.purpose, price: Number(row.price), type: row.property_type, bedrooms: row.bedrooms, bathrooms: row.bathrooms, parking: row.parking_spaces, area: Number(row.area_sqm), fullAddress: row.full_address, neighborhood: row.neighborhood ?? "", city: row.city, state: row.state, description: row.description, image: images[0] ?? demoProperties[0].image, images, featured: row.featured, status: "publicado" as const };
-        });
+        if (!response.ok) throw new Error("Falha ao carregar vitrine.");
+
+        const result = await response.json() as {
+          company?: Partial<typeof demoCompany>;
+          properties?: typeof demoProperties;
+        };
         if (cancelled) return;
-        setAllProperties(mapped);
-        setCompany({ ...demoCompany, name: tenant?.name ?? company.name, tagline: settings?.hero_subtitle ?? demoCompany.tagline, whatsapp: settings?.whatsapp ?? "", email: settings?.public_email ?? "", address: settings?.public_address ?? "", primaryColor: settings?.primary_color ?? demoCompany.primaryColor, accentColor: settings?.accent_color ?? demoCompany.accentColor, heroTitle: settings?.hero_title ?? company.heroTitle, heroSubtitle: settings?.hero_subtitle ?? company.heroSubtitle });
-        setDatabaseReady(true);
+        setCompany({ ...demoCompany, ...(result.company ?? {}) });
+        setAllProperties(result.properties ?? []);
+        setCatalogLabel("Catálogo atualizado");
       } catch {
-        // O modo demonstração permanece disponível quando o Supabase ainda não foi configurado.
+        // Keep demo data on local/preview hosts during temporary API failures.
+        // A real custom domain must never fall back to another tenant's sample catalogue.
+        const hostname = window.location.hostname.toLowerCase();
+        const isDemoHost =
+          hostname === "localhost" ||
+          hostname === "127.0.0.1" ||
+          hostname.endsWith(".vercel.app");
+
+        if (!cancelled) {
+          setAllProperties(isDemoHost ? demoProperties : []);
+          setCatalogLabel(
+            isDemoHost ? "Catálogo de demonstração" : "Não foi possível carregar o catálogo"
+          );
+        }
       }
     }
+
     void loadPublicInventory();
     return () => { cancelled = true; };
-  }, []);
+  }, [demoMode]);
 
+  const basePath = demoMode ? "/demonstracao" : "";
   const properties = useMemo(() => allProperties.filter((property) => {
     const matchesPurpose = purpose === "todos" || property.purpose === purpose;
     const haystack = (property.title + " " + property.neighborhood + " " + property.city + " " + property.type).toLowerCase();
@@ -65,9 +81,9 @@ export default function PublicShowcase() {
 
   return (
     <main className="public-site" style={{ "--green": company.primaryColor, "--gold": company.accentColor } as React.CSSProperties}>
-      <div className="announcement"><span>✦</span> Encontre um lugar para viver novas histórias</div>
+      <div className="announcement"><span>✦</span> {demoMode ? "AMBIENTE DE DEMONSTRAÇÃO · Dados e imóveis ilustrativos" : "Encontre um lugar para viver novas histórias"}</div>
       <header className="public-header">
-        <Link className="brand" href="/" aria-label="Horizonte Imóveis - início">
+        <Link className="brand" href={basePath || "/"} aria-label={company.name + " - início"}>
           <span className="brand-mark">H</span>
           <span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span>
         </Link>
@@ -76,14 +92,14 @@ export default function PublicShowcase() {
           <a href="#imoveis" onClick={() => setPurpose("aluguel")}>Alugar</a>
           <a href="#sobre">Sobre nós</a>
         </nav>
-        <Link className="button button-outline button-small" href="/painel">Acessar painel <span>↗</span></Link>
+        <Link className="button button-outline button-small" href={demoMode ? "/demonstracao/painel" : "/painel"}>Acessar painel <span>↗</span></Link>
       </header>
 
       <section className="hero">
         <div className="hero-image" />
         <div className="hero-shade" />
         <div className="hero-content">
-          <span className="eyebrow eyebrow-light">HORIZONTE IMÓVEIS · FRUTAL, MG</span>
+          <span className="eyebrow eyebrow-light">{company.name.toUpperCase()}</span>
           <h1>{company.heroTitle}</h1>
           <p>{company.heroSubtitle}</p>
           <div className="hero-search">
@@ -124,7 +140,7 @@ export default function PublicShowcase() {
 
       <section className="listing-section" id="imoveis">
         <div className="section-heading">
-          <div><span className="eyebrow">NOSSA VITRINE</span><h2>Encontre seu próximo endereço.</h2><p>Explore imóveis para comprar ou alugar em Frutal e região.</p></div>
+          <div><span className="eyebrow">NOSSA VITRINE</span><h2>Encontre seu próximo endereço.</h2><p>Explore imóveis para comprar ou alugar na sua cidade e região.</p></div>
           <div className="listing-count"><strong>{properties.length.toString().padStart(2, "0")}</strong><span>imóveis disponíveis</span></div>
         </div>
         <div className="filter-row">
@@ -133,13 +149,13 @@ export default function PublicShowcase() {
             <button className={purpose === "venda" ? "filter-pill active" : "filter-pill"} onClick={() => setPurpose("venda")}>Comprar</button>
             <button className={purpose === "aluguel" ? "filter-pill active" : "filter-pill"} onClick={() => setPurpose("aluguel")}>Alugar</button>
           </div>
-          <span className="results-note">{databaseReady ? "Catálogo atualizado" : "Catálogo de demonstração"} · {properties.length} resultados</span>
+          <span className="results-note">{catalogLabel} · {properties.length} resultados</span>
         </div>
         {properties.length > 0 ? (
           <div className="property-grid">
             {properties.map((property) => (
               <article className="property-card" key={property.id}>
-                <Link href={"/imovel/" + property.slug} className="property-image-wrap">
+                <Link href={(basePath ? basePath + "/imovel/" : "/imovel/") + property.slug} className="property-image-wrap">
                   <Image src={property.image} alt={property.title} fill sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw" unoptimized className="property-image" />
                   <span className="property-badge">{property.purpose === "venda" ? "À VENDA" : "PARA ALUGAR"}</span>
                   {property.featured ? <span className="featured-badge">DESTAQUE</span> : null}
@@ -147,7 +163,7 @@ export default function PublicShowcase() {
                 </Link>
                 <div className="property-info">
                   <div className="property-price">{formatCurrency(property.price, property.purpose)}</div>
-                  <Link href={"/imovel/" + property.slug} className="property-title">{property.title}</Link>
+                  <Link href={(basePath ? basePath + "/imovel/" : "/imovel/") + property.slug} className="property-title">{property.title}</Link>
                   <div className="property-location">⌖ {property.neighborhood}, {property.city} · {property.state}</div>
                   <div className="property-specs">
                     {property.bedrooms > 0 ? <span>♧ {property.bedrooms} quartos</span> : null}
@@ -169,8 +185,8 @@ export default function PublicShowcase() {
       </section>
 
       <footer className="public-footer">
-        <Link className="brand brand-footer" href="/"><span className="brand-mark">H</span><span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span></Link>
-        <span>© 2026 Horizonte Imóveis. Conteúdo ilustrativo para demonstração.</span>
+        <Link className="brand brand-footer" href={basePath || "/"}><span className="brand-mark">H</span><span><strong>{company.name.split(" ")[0].toLowerCase()}</strong><small>IMÓVEIS</small></span></Link>
+        <span>© 2026 {company.name}.</span>
         <span>{company.address}</span>
       </footer>
     </main>
