@@ -25,7 +25,7 @@ export type Property = {
 export const demoCompany = {
   name: "Horizonte Imóveis",
   tagline: "Seu próximo capítulo começa aqui.",
-  whatsapp: "5534999990000", // Número fictício de demonstração. Trocar no cadastro da imobiliária.
+  whatsapp: "5534996508397", // WhatsApp de contato da demonstração (Brasil +55).
   email: "contato@horizonteimoveis.com.br",
   address: "Av. Brasília, 840 · Centro · Frutal/MG",
   primaryColor: "#173f35",
