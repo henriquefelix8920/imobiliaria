@@ -24,9 +24,17 @@ export default function PublicShowcase({ demoMode = false }: { demoMode?: boolea
       try {
         const response = await fetch("/api/public/catalog", { cache: "no-store" });
         if (response.status === 404) {
+          // Vercel preview URLs are used as the public demo and are not tenant domains.
+          // Keep the sample catalogue visible there instead of clearing the list after hydration.
+          const hostname = window.location.hostname.toLowerCase();
+          const isDemoHost =
+            hostname === "localhost" ||
+            hostname === "127.0.0.1" ||
+            hostname.endsWith(".vercel.app");
+
           if (!cancelled) {
-            setAllProperties([]);
-            setCatalogLabel("Domínio ainda não vinculado");
+            setAllProperties(isDemoHost ? demoProperties : []);
+            setCatalogLabel(isDemoHost ? "Catálogo de demonstração" : "Domínio ainda não vinculado");
           }
           return;
         }
@@ -41,9 +49,19 @@ export default function PublicShowcase({ demoMode = false }: { demoMode?: boolea
         setAllProperties(result.properties ?? []);
         setCatalogLabel("Catálogo atualizado");
       } catch {
+        // Keep demo data on local/preview hosts during temporary API failures.
+        // A real custom domain must never fall back to another tenant's sample catalogue.
+        const hostname = window.location.hostname.toLowerCase();
+        const isDemoHost =
+          hostname === "localhost" ||
+          hostname === "127.0.0.1" ||
+          hostname.endsWith(".vercel.app");
+
         if (!cancelled) {
-          setAllProperties([]);
-          setCatalogLabel("Não foi possível carregar o catálogo");
+          setAllProperties(isDemoHost ? demoProperties : []);
+          setCatalogLabel(
+            isDemoHost ? "Catálogo de demonstração" : "Não foi possível carregar o catálogo"
+          );
         }
       }
     }
